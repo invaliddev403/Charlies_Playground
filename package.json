@@ -14,6 +14,7 @@
     "android:open": "cap open android",
     "android:run": "cap run android",
     "android:apk": "npm run android:sync && android\\gradlew.bat -p android assembleDebug",
+    "android:device-check": "node scripts/device-check.mjs",
     "android:icons:art": "powershell -NoProfile -ExecutionPolicy Bypass -File resources/render.ps1",
     "android:icons": "capacitor-assets generate --android"
   },

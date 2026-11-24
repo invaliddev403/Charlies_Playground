@@ -10,7 +10,7 @@ import { BUILT_IN_PAGES } from './pages'
 import type { BuiltInPage } from './pages'
 import { lineArtFromImageUrl, lineArtFromSvg } from './lineart'
 import type { LineArt } from './lineart'
-import { bleedRegion, countPixels, floodRegion } from './floodFill'
+import { bleedRegion, countPixels, floodRegion, reachesEdge } from './floodFill'
 import type { Region } from './floodFill'
 import { createRegionPainter } from './paint'
 import { bookThumbnails, isPdfFile, openPdfSource } from './pdf'
@@ -204,6 +204,15 @@ export function ColoringGame() {
       const found = floodRegion(art.walls, art.width, art.height, x, y)
       if (!found) return
 
+      // The paper around the drawing is not a shape. Filling it would change the
+      // whole page from one tap, which is not what a child meant to do.
+      if (reachesEdge(found, art.width, art.height)) {
+        setNote('That is the paper around the picture. Tap inside one of the shapes.')
+        return
+      }
+
+      // A shape with a gap in its outline lets the color out; the escaped region
+      // is enormous, so nothing is painted and the child is told why.
       if (countPixels(found) / (art.width * art.height) > LEAK_RATIO) {
         setNote('This drawing has a gap, so the color would cover everything. Tap inside a shape.')
         return

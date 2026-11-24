@@ -67,3 +67,23 @@ export function countPixels(region: Region): number {
   for (let i = 0; i < region.length; i++) if (region[i]) count++
   return count
 }
+
+/**
+ * True when the region touches the edge of the page, which means it is either
+ * the paper around the drawing or a shape whose outline has a gap so the color
+ * escaped into the open. Neither should be filled from one tap: the whole page
+ * changes at once, which is not what a child meant to do and hard to put right.
+ *
+ * This is a better test than "the region is very big", because it also catches
+ * a small drawing whose leak runs along one side.
+ */
+export function reachesEdge(region: Region, width: number, height: number): boolean {
+  for (let x = 0; x < width; x++) {
+    if (region[x] || region[(height - 1) * width + x]) return true
+  }
+  for (let y = 0; y < height; y++) {
+    const left = y * width
+    if (region[left] || region[left + width - 1]) return true
+  }
+  return false
+}

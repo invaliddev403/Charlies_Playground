@@ -19,17 +19,26 @@ type HapticsPlugin = typeof import('@capacitor/haptics').Haptics
 let plugin: HapticsPlugin | null = null
 let failed = false
 
-async function getPlugin(): Promise<HapticsPlugin | null> {
-  if (!isNative || failed) return null
-  if (plugin) return plugin
+/**
+ * Loads the plugin, answering with a yes/no rather than with the plugin itself.
+ *
+ * That is deliberate. A Capacitor plugin object answers *any* property look-up
+ * with a new native call, so if an async function hands it back, `await` asks it
+ * for `then` and Android is asked to run a method called "then":
+ * `"Haptics.then()" is not implemented`. Keeping the object out of a return
+ * position avoids that, and the object is stashed in `plugin` instead.
+ */
+async function loadPlugin(): Promise<boolean> {
+  if (!isNative || failed) return false
+  if (plugin) return true
   try {
     const module = await import('@capacitor/haptics')
     plugin = module.Haptics
-    return plugin
+    return true
   } catch {
     // Some devices have no vibration motor; play stays exactly the same.
     failed = true
-    return null
+    return false
   }
 }
 
@@ -46,10 +55,11 @@ function webVibrate(pattern: number | number[]): void {
 async function run(native: (haptics: HapticsPlugin) => Promise<unknown>, webPattern: number | number[]): Promise<void> {
   if (!hapticsEnabled) return
   if (isNative) {
-    const haptics = await getPlugin()
-    if (!haptics) return
+    if (!(await loadPlugin()) || !plugin) return
     try {
-      await native(haptics)
+      // `plugin` is passed in, never awaited itself, so the plugin proxy is
+      // never asked for `then` (see loadPlugin).
+      await native(plugin)
     } catch {
       failed = true
     }

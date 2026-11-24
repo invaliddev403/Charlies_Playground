@@ -3,6 +3,7 @@ import { Btn, Choice, Feedback, Instruction, LevelPicker } from '../components/u
 import { Celebration } from '../components/Celebration'
 import { useAnswer } from '../lib/useAnswer'
 import { choices, pick, randInt } from '../lib/random'
+import { pluralForm, pluralize } from '../lib/plural'
 import { sfx } from '../lib/audio'
 import { buzz } from '../lib/haptics'
 import { speak } from '../lib/speech'
@@ -85,7 +86,7 @@ export function CountGame() {
   useEffect(() => {
     if (phase === 'count' && allCounted) {
       setPhase('choose')
-      speak(`How many ${round.noun}s?`)
+      speak(`How many ${pluralForm(round.noun)}?`)
     }
   }, [phase, allCounted, round.noun])
 
@@ -112,7 +113,7 @@ export function CountGame() {
   )
 
   const answerSentence = useMemo(() => {
-    if (round.split === null) return `${NUMBER_WORDS[round.total]} ${round.noun}s. Great job!`
+    if (round.split === null) return `${NUMBER_WORDS[round.total]} ${pluralize(round.total, round.noun)}. Great job!`
     return `${NUMBER_WORDS[round.split]} plus ${NUMBER_WORDS[round.total - round.split]} is ${NUMBER_WORDS[round.total]}. Great job!`
   }, [round])
 
@@ -173,7 +174,7 @@ export function CountGame() {
               ? round.split === null
                 ? 'Tap each one to count!'
                 : 'Tap each one. Two groups!'
-              : `How many ${round.noun}s in all?`
+              : `How many ${pluralForm(round.noun)} in all?`
           }
         />
 
@@ -218,7 +219,7 @@ export function CountGame() {
           text={
             solved
               ? round.split === null
-                ? `${NUMBER_WORDS[round.total]} ${round.noun}s!`
+                ? `${NUMBER_WORDS[round.total]} ${pluralize(round.total, round.noun)}!`
                 : `${NUMBER_WORDS[round.split]} + ${NUMBER_WORDS[second]} = ${NUMBER_WORDS[round.total]}`
               : phase === 'count'
                 ? `${counted} counted`

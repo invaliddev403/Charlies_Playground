@@ -725,8 +725,13 @@ button {
 
 .modal__panel {
   width: min(100%, 520px);
-  max-height: 88vh;
+  /* Never taller than what is actually on screen, so every row stays
+   * reachable: the panel scrolls inside itself instead of running off the
+   * bottom. `100%` accounts for the safe-area padding on the overlay, which a
+   * vh unit would not. */
+  max-height: 100%;
   overflow: auto;
+  overscroll-behavior: contain;
   padding: 24px;
   background: var(--surface);
   border-radius: var(--radius);
@@ -841,5 +846,214 @@ button {
   .choice {
     flex-basis: 42%;
     min-height: 128px;
+  }
+}
+
+/* ---------- sideways and short screens ---------- */
+
+/* A tablet lying on a table is sideways, and a phone turned sideways has very
+ * little height. The rule is the same one that applies everywhere else: a child
+ * has to see the whole question and all three answers at once, with nothing to
+ * scroll to find. So on short screens sizes follow the height instead of the
+ * width, and nothing moves to a different place - only how much room it takes.
+ * Button heights stay at 64px: aiming stays easy even when the room is small. */
+@media (max-height: 680px) {
+  .topbar {
+    gap: 8px;
+    padding-top: calc(8px + var(--sa-top));
+    padding-bottom: 8px;
+  }
+
+  .app__body {
+    padding-top: 4px;
+    padding-bottom: 24px;
+  }
+
+  .hero {
+    padding: 10px 4px 0;
+  }
+
+  .hero__sub {
+    font-size: 1rem;
+  }
+
+  .home-grid {
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+  }
+
+  .game-card {
+    gap: 4px;
+    padding: 14px 12px;
+  }
+
+  .game-card__icon {
+    font-size: 2.1rem;
+  }
+
+  .instruction__row {
+    gap: 8px;
+  }
+
+  .big-letter {
+    font-size: clamp(3rem, 14vh, 5.5rem);
+  }
+
+  .big-emoji {
+    font-size: clamp(2.5rem, 12vh, 4.5rem);
+  }
+
+  .choices {
+    gap: 12px;
+  }
+
+  .choice {
+    min-height: clamp(104px, 26vh, 140px);
+    padding: 10px;
+  }
+
+  .choice__emoji {
+    font-size: clamp(2rem, 9vh, 3.2rem);
+  }
+
+  .choice__glyph {
+    font-size: clamp(2rem, 9vh, 3.4rem);
+  }
+
+  .count-stage {
+    gap: 8px;
+  }
+
+  .count-item {
+    width: clamp(46px, 13vh, 76px);
+    height: clamp(46px, 13vh, 76px);
+    font-size: clamp(1.4rem, 5vh, 2.4rem);
+  }
+
+  .palette {
+    gap: 8px;
+  }
+
+  .palette__swatch {
+    width: 48px;
+    height: 48px;
+  }
+
+  .btn {
+    padding: 10px 16px;
+    font-size: 1.05rem;
+  }
+}
+
+/* Sideways there is room to the left and right but very little up and down, so
+ * the job here is to keep everything reachable without scrolling: sizes follow
+ * the height, and things that were stacked move beside each other. */
+@media (orientation: landscape) and (max-height: 780px) {
+  /* The menu matters most: five games, all visible at once, because a card that
+   * sits below the bottom edge might as well not exist. */
+  .hero {
+    padding: 8px 4px 0;
+  }
+
+  .hero__title {
+    font-size: clamp(1.5rem, 4.6vh, 2.2rem);
+    margin-bottom: 2px;
+  }
+
+  .hero__sub {
+    font-size: 1rem;
+  }
+
+  .hero__stars {
+    margin-top: 8px;
+  }
+
+  .star-hud {
+    padding: 6px 14px;
+  }
+
+  .home-grid {
+    grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+  }
+
+  .game-card {
+    gap: 2px;
+    padding: 14px 10px;
+  }
+
+  .game-card__icon {
+    font-size: 2.2rem;
+  }
+
+  .game-card__title {
+    font-size: 1.15rem;
+  }
+
+  .game-card__sub {
+    font-size: 0.95rem;
+  }
+
+  /* The coloring book is the one screen worth rearranging outright. */
+  .coloring {
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(210px, min(330px, 38vw));
+    justify-content: center;
+    align-items: start;
+    gap: 8px 22px;
+  }
+
+  /* The picture holds the whole left column; everything else flows down the
+   * right one, in the same order as it always has. */
+  .coloring > .coloring__canvas-wrap {
+    grid-column: 1;
+    grid-row: 1 / span 12;
+  }
+
+  .coloring > :not(.coloring__canvas-wrap) {
+    grid-column: 2;
+    justify-self: stretch;
+  }
+
+  .coloring > .toolbar .btn {
+    flex: 1 1 44%;
+  }
+
+  .coloring__canvas-wrap canvas {
+    max-width: min(100%, 56vw);
+    /* 140px is roughly the top bar plus the instruction sitting above the
+     * picture. Reserving that room keeps the whole drawing on screen - a page
+     * that runs off the bottom means a child has to scroll during play, and
+     * shapes near the edge then need careful aiming. */
+    max-height: calc(100dvh - var(--sa-top) - var(--sa-bottom) - 140px);
+  }
+}
+
+/* Settings is for a grown-up, but the same rule holds: a switch that is below
+ * the bottom edge is a switch nobody finds. Sideways there is room beside the
+ * words, so the rows sit in two columns and all of them, Done included, are on
+ * screen at once. Narrow screens keep the single column, which reads better,
+ * and the panel scrolls inside itself. */
+@media (orientation: landscape) and (max-height: 780px) and (min-width: 780px) {
+  .modal__panel {
+    width: min(100%, 880px);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 28px;
+    align-content: start;
+  }
+
+  .modal__panel > .modal__title,
+  .modal__panel > .modal__hint,
+  .modal__panel > .setting-note {
+    grid-column: 1 / -1;
+  }
+
+  /* Done finishes the panel under the right-hand column rather than jumping
+   * back to the left, so there is one obvious place to be finished. */
+  .modal__panel > .toolbar {
+    grid-column: 2;
   }
 }

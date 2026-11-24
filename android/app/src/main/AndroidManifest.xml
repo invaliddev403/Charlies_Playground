@@ -7,13 +7,21 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
+        <!--
+            No orientation lock: a tablet on a table is usually sideways, and
+            forcing portrait would letterbox the whole playroom. The layout
+            adapts to either shape instead (see the landscape block in
+            global.css), and `resizeableActivity` lets split-screen work too.
+            `orientation|screenSize` in configChanges means a turn resizes the
+            existing view instead of restarting the app in the middle of a round.
+        -->
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
             android:name=".MainActivity"
             android:label="@string/title_activity_main"
             android:theme="@style/AppTheme.NoActionBarLaunch"
             android:launchMode="singleTask"
-            android:screenOrientation="portrait"
+            android:resizeableActivity="true"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

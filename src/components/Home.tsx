@@ -22,7 +22,7 @@ export function Home({ onOpen }: { onOpen: (gameId: string) => void }) {
           Pick a game. There is no timer, no losing and no game over. You can play again and again.
         </p>
         {total > 0 && (
-          <p style={{ marginTop: 14 }}>
+          <p className="hero__stars">
             <span className="star-hud">
               ⭐ {total} star{total === 1 ? '' : 's'} you have earned
             </span>

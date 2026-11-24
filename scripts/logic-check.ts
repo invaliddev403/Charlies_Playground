@@ -2,8 +2,10 @@
  * Logic smoke test for the pure parts of the playroom (no browser needed).
  * Run with:  node --experimental-strip-types scripts/logic-check.ts
  */
+import { readFileSync } from 'node:fs'
 import { choices, pick, randInt, shuffle } from '../src/lib/random.ts'
-import { bleedRegion, countPixels, floodRegion } from '../src/games/coloring/floodFill.ts'
+import { pluralForm, pluralize } from '../src/lib/plural.ts'
+import { bleedRegion, countPixels, floodRegion, reachesEdge } from '../src/games/coloring/floodFill.ts'
 
 let failures = 0
 function check(name: string, condition: boolean): void {
@@ -59,6 +61,8 @@ function check(name: string, condition: boolean): void {
 
   check('tapping a wall fills nothing', floodRegion(walls, width, height, 5, 5) === null)
   check('tapping outside the page fills nothing', floodRegion(walls, width, height, -1, 3) === null)
+  check('a closed shape is not mistaken for the paper', inside !== null && !reachesEdge(inside, width, height))
+  check('the paper around the picture is recognised as the outside', outside !== null && reachesEdge(outside, width, height))
 
   const grown = inside ? bleedRegion(inside, walls, width, height) : new Uint8Array(width * height)
   check('bleed spreads one pixel into the line', countPixels(grown) > insideCount)
@@ -81,6 +85,31 @@ function check(name: string, condition: boolean): void {
   const leaky = floodRegion(walls, width, height, 10, 10)
   const leakyRatio = leaky ? countPixels(leaky) / (width * height) : 0
   check('a gap lets color escape (so the app can warn)', leakyRatio > 0.9)
+  check('escaped color reaches the edge, so the tap is refused', leaky !== null && reachesEdge(leaky, width, height))
+}
+
+// --- saying the number of things out loud ----------------------------------
+{
+  check('one balloon but four balloons', pluralize(1, 'balloon') === 'balloon' && pluralize(4, 'balloon') === 'balloons')
+  check('one fish and four fish', pluralize(1, 'fish') === 'fish' && pluralize(4, 'fish') === 'fish')
+  check('one strawberry, three strawberries', pluralize(3, 'strawberry') === 'strawberries')
+  check('a vowel before the y only needs an s', pluralize(2, 'monkey') === 'monkeys')
+  check('boxes, buses, bushes, watches, heroes take es',
+    pluralForm('box') === 'boxes' &&
+      pluralForm('bus') === 'buses' &&
+      pluralForm('bush') === 'bushes' &&
+      pluralForm('watch') === 'watches' &&
+      pluralForm('hero') === 'heroes')
+  check('questions use the plural even when the answer is one', pluralForm('fish') === 'fish' && pluralForm('apple') === 'apples')
+
+  // The words the counting game actually offers, read from its source so a new
+  // item cannot slip in with a plural the app would get wrong out loud.
+  const source = readFileSync(new URL('../src/games/CountGame.tsx', import.meta.url), 'utf8')
+  const nouns = [...source.matchAll(/noun: '([a-z]+)'/g)].map((match) => match[1])
+  check('every counting word was found in the game', nouns.length >= 10)
+  const mangled = nouns.filter((noun) => /(ys|hs|xs|sz)$/.test(pluralForm(noun)))
+  check(`no counting word gets a mangled plural (${nouns.join(', ')})`, mangled.length === 0)
+  if (mangled.length) console.log(`       offenders: ${mangled.join(', ')}`)
 }
 
 console.log(failures === 0 ? '\nAll checks passed.' : `\n${failures} check(s) failed.`)
