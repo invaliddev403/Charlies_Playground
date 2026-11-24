@@ -1,4 +1,4 @@
-# Pip's Playroom 🌈
+# Charlie's Playroom 🌈
 
 A calm, sensory-friendly playroom for children around **6-7 years old** who are on
 the autism spectrum and still learning the basics: counting, letters, shapes, patterns,
@@ -70,9 +70,12 @@ Requirements, all already present on the machine this was built on:
 * **JDK 21** for Capacitor's plugins. If it is missing, Gradle fetches one automatically
   through the foojay resolver declared in `android/settings.gradle`.
 
-Before publishing anywhere, change `appId` in `capacitor.config.ts` - it is the app's
-permanent identity - and put a real keystore behind a release build
-(`gradlew assembleRelease` / `bundleRelease`). The debug APK is for trying it out.
+`appId` in `capacitor.config.ts` is the app's permanent identity - `com.playroom.charlie` now.
+Changing it later means Android treats the result as a *different* app: it installs beside
+this one, and the stars start from nothing, because they are stored per app. So if the name
+on the home screen is right, the id probably should be too. Put a real keystore behind a
+release build (`gradlew assembleRelease` / `bundleRelease`) before publishing anywhere; the
+debug APK is for trying it out.
 
 **Permissions, in plain words.** The app asks for two: *vibrate* (the gentle buzz you can
 switch off in Settings) and *internet* (only used by Capacitor's live-reload while
@@ -94,6 +97,19 @@ picture, do all the Settings switches stay on screen, and do the device's own sp
 keep-awake and file cache really answer. It turns the tablet over twice in the middle of a round
 to prove the turn does not restart it. Anything wrong prints `FAIL` and the script exits
 non-zero, so it is worth running after any change to the layout or to a native call.
+
+It checks whatever shape the screen is in right now. To try the hardest shape - a phone
+turned sideways, about 330px of height - pretend to be one for a moment:
+
+```bash
+adb shell wm size 1080x2340 && adb shell wm density 440
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1
+npm run android:device-check
+adb shell wm size reset && adb shell wm density reset   # and user_rotation 0
+```
+
+Only do that on an emulator or a test phone; it changes the device's own screen settings.
 
 ### The icon
 
@@ -149,7 +165,9 @@ keep the reason.
 **Reading is never the barrier**
 * Every instruction, word, letter and number is spoken out loud - the browser voice in
   the web build, the phone's own speech engine in the Android app.
-* A 🔁 button repeats it, and each answer option can be heard by tapping it.
+* A **🔊 Say it again** button repeats the question, and each answer option can be heard by
+  tapping it. The button is worded rather than a lone icon: a symbol on its own is a thing a
+  six year old has to guess at, and guessing is not what playtime should be.
 * Speech is slow (rate 0.82) with clear, common words.
 * If a device has no speech voice installed, Settings says so plainly instead of
   appearing broken.
@@ -285,8 +303,16 @@ Keep new games to three choices, one instruction, and a spoken version of everyt
   around the picture. Tap inside one of the shapes." A leak through a gap in the line is
   refused the same way.
 * **One profile per device.** Settings and stars live in that browser's or app's own
-  storage. Two children sharing a device share the stars unless one uses a different
-  browser profile.
+  storage (`charlies-playroom.settings.v1` and `...stars.v1` in `localStorage`). Two children
+  sharing a device share the stars unless one uses a different browser profile - or a different
+  app, since Android keeps storage per app id.
+* **Android decides how much of the screen the app actually gets.** On a WebView older than
+  140 - the emulator here has 124 - Capacitor keeps the playroom below the status bar and the
+  gesture pill; on a current one the app draws behind them and reserves that space itself with
+  `env(safe-area-inset-*)`. The same tablet therefore reports 732px of height sideways, or
+  800px. That is why the rearranging rules in `global.css` ask about *width* and the shrinking
+  rules ask about *height*: if one rule asked about both, a WebView update would quietly drop
+  the sideways layout. `npm run android:device-check` is run at both heights.
 * **Printed pages work best** with thick closed outlines. Pale pencil scans or
   photos do not turn into good coloring pages.
 

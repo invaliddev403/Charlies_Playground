@@ -17,7 +17,7 @@ import path from 'node:path'
 
 const sdk = process.env.ANDROID_HOME ?? path.join(homedir(), 'AppData', 'Local', 'Android', 'Sdk')
 const adb = path.join(sdk, 'platform-tools', 'adb.exe')
-const APP = 'com.playroom.pip'
+const APP = 'com.playroom.charlie'
 const PORT = 9223
 
 function sh(args, opts = {}) {
@@ -83,6 +83,27 @@ let nextId = 1
 const pending = new Map()
 const consoleErrors = []
 
+/**
+ * Console arguments arrive as remote objects, not text, and an Error in
+ * particular has neither `value` nor a plain string. Turning them into words is
+ * the difference between "FAIL console - Object" and a message that can be
+ * fixed, so it is done carefully and the result is always a string.
+ */
+function describeArg(arg) {
+  if (!arg) return ''
+  if (typeof arg.value === 'string') return arg.value
+  if (arg.description) return arg.description
+  if (arg.preview) {
+    const properties = (arg.preview.properties ?? [])
+      .map((p) => `${p.name}: ${p.value ?? '?'}`)
+      .join(', ')
+    return [arg.preview.description ?? arg.subtype ?? 'object', properties].filter(Boolean).join(' {') + (properties ? '}' : '')
+  }
+  if (typeof arg.value === 'object' && arg.value !== null) return JSON.stringify(arg.value)
+  if (arg.value !== undefined) return String(arg.value)
+  return `<${arg.type ?? 'unknown'}>`
+}
+
 ws.addEventListener('message', (event) => {
   const message = JSON.parse(event.data)
   if (message.id && pending.has(message.id)) {
@@ -93,14 +114,16 @@ ws.addEventListener('message', (event) => {
     return
   }
   if (message.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(message.params.type)) {
-    consoleErrors.push(
-      (message.params.args ?? [])
-        .map((arg) => arg.value ?? arg.description ?? arg.type)
-        .join(' '),
-    )
+    const where = message.params.stackTrace?.callFrames?.[0]
+      ? ` (${message.params.stackTrace.callFrames[0].url.split('/').pop()}:${message.params.stackTrace.callFrames[0].lineNumber + 1})`
+      : ''
+    consoleErrors.push(`${message.params.type}: ${(message.params.args ?? []).map(describeArg).join(' ')}${where}`)
   }
   if (message.method === 'Runtime.exceptionThrown') {
-    consoleErrors.push(message.params.exceptionDetails?.exception?.description ?? 'uncaught exception')
+    const details = message.params.exceptionDetails ?? {}
+    const what = details.exception?.description ?? describeArg(details.exception) ?? 'uncaught exception'
+    const where = details.url ? ` (${String(details.url).split('/').pop()}:${details.lineNumber + 1})` : ''
+    consoleErrors.push(`uncaught: ${what}${where}`)
   }
 })
 
@@ -131,6 +154,16 @@ async function interact(script, value, ms = 700) {
 }
 
 const settle = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+/** Back to the menu the same way a child does it: press Home, wait for the cards. */
+async function goHome() {
+  if ((await evaluate(`document.querySelectorAll('.game-card').length`)) > 0) return
+  await interact(click('button[aria-label="Go home"]'), `location.hash`, 500)
+  if ((await evaluate(`document.querySelectorAll('.game-card').length`)) === 0) {
+    await evaluate(`location.hash = ''`)
+    await settle(500)
+  }
+}
+
 function click(selector) {
   return `const el = document.querySelector(${JSON.stringify(selector)});
           if (!el) throw new Error('missing ' + ${JSON.stringify(selector)});
@@ -166,6 +199,31 @@ async function fitsOnScreen(label) {
   })()`)
   if (out.length === 0) ok(`${label}: question and all answers fit on screen`)
   else bad(`${label}: something is off screen`, out.join('; '))
+  await canBeHeardAgain(label)
+}
+
+/**
+ * Every question can be heard again - the reason a not-yet-reader can play any
+ * of this at all. The button says so in words, so this looks for the words, and
+ * checks that a button a child has to find and hit is neither tiny nor off the
+ * bottom of the screen.
+ */
+async function canBeHeardAgain(label) {
+  const btn = await evaluate(`(() => {
+    const wanted = ${JSON.stringify('Say it again|Say the pattern|Hear the word')}
+    const el = [...document.querySelectorAll('.btn')].find((b) => new RegExp(wanted).test(b.textContent ?? ''))
+    if (!el) return null
+    const r = el.getBoundingClientRect()
+    return {
+      text: (el.textContent ?? '').trim().replace(/\\s+/g, ' '),
+      height: Math.round(r.height),
+      offBottom: Math.round(r.bottom - innerHeight),
+    }
+  })()`)
+  if (!btn) return bad(`${label}: nothing to hear the question again`)
+  if (btn.height < 40) return bad(`${label}: the hear-again button is too small`, `${btn.height}px tall`)
+  if (btn.offBottom > 1) return bad(`${label}: the hear-again button is off screen`, `${btn.offBottom}px below the bottom`)
+  ok(`${label}: the question can be heard again`, `"${btn.text}"`)
 }
 
 /**
@@ -261,38 +319,57 @@ step('turning the tablet')
  * If the activity restarts instead, a child is thrown back to the menu in the
  * middle of counting, which is the fastest way to lose them.
  */
-await evaluate(`window.__pipMarker = 'mid-round'`)
+await evaluate(`window.__charlieMarker = 'mid-round'`)
 const shapeNow = `({
-  survived: window.__pipMarker === 'mid-round',
+  survived: window.__charlieMarker === 'mid-round',
   shape: window.innerWidth > window.innerHeight ? 'landscape' : 'portrait',
   size: window.innerWidth + 'x' + window.innerHeight,
   hash: location.hash,
   counted: document.querySelectorAll('.count-item--done').length,
 })`
 sh(['shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0'])
-// Switching auto-rotate off makes the window manager re-assert the sensor's
-// orientation, so a turn asked for in the same instant can be undone. Give it a
-// moment, and ask again if the screen did not move.
+// Switching auto-rotate off makes the window manager re-assert the sensor's own
+// orientation, so a turn asked for in the same instant can be quietly undone.
 await settle(700)
-const turns = env.orientation === 'landscape' ? [['1', 'portrait'], ['0', 'landscape']] : [['0', 'landscape'], ['1', 'portrait']]
-for (const [rotation, shape] of turns) {
+/**
+ * Which rotation number means which shape depends on how the panel is mounted,
+ * so it is looked up rather than assumed - the same test then works on a tablet
+ * whose natural orientation is landscape, on a phone, and on an emulator asked
+ * to pretend to be one.
+ */
+async function shapeAt(rotation) {
   sh(['shell', 'settings', 'put', 'system', 'user_rotation', rotation])
-  await settle(1200)
-  let after = await evaluate(shapeNow)
-  if (after.shape !== shape) {
-    sh(['shell', 'settings', 'put', 'system', 'user_rotation', rotation])
-    await settle(1500)
-    after = await evaluate(shapeNow)
+  await settle(700)
+  // Two readings in a row that agree mean the screen has stopped moving.
+  let last = null
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const read = await evaluate(shapeNow)
+    if (last && last.shape === read.shape) return { ...read, rotation }
+    last = read
+    await settle(600)
   }
-  if (after.shape !== shape) bad(`turning to ${shape} did not happen`, after.size)
-  else ok(`turned to ${shape}`, after.size)
-  if (after.survived) ok('the round survived the turn', `${after.hash}, ${after.counted} still marked`)
-  else bad('the app restarted when the tablet was turned', `${after.hash}, ${after.counted} marked`)
-  await fitsOnScreen(`${shape} counting game`)
+  return { ...last, rotation }
+}
+const start = await evaluate(shapeNow)
+const first = await shapeAt('0')
+const second = await shapeAt('1')
+if (first.shape === second.shape) {
+  bad('this screen cannot be turned', `both rotations gave ${first.shape}`)
+} else {
+  const wanted = first.shape === start.shape ? [second, first] : [first, second]
+  ok('both shapes available', `${wanted[0].shape} then ${wanted[1].shape}`)
+  for (const target of wanted) {
+    const after = await shapeAt(target.rotation)
+    if (after.shape !== target.shape) bad(`turning to ${target.shape} did not happen`, after.size)
+    else ok(`turned to ${target.shape}`, after.size)
+    if (after.survived) ok('the round survived the turn', `${after.hash}, ${after.counted} still marked`)
+    else bad('the app restarted when the tablet was turned', `${after.hash}, ${after.counted} marked`)
+    await fitsOnScreen(`${target.shape} counting game`)
+  }
 }
 sh(['shell', 'settings', 'put', 'system', 'accelerometer_rotation', '1'])
 
-const starsBefore = await evaluate(`localStorage.getItem('pips-playroom.stars.v1') ?? ''`)
+const starsBefore = await evaluate(`localStorage.getItem('charlies-playroom.stars.v1') ?? ''`)
 const answered = await interact(
   `const n = document.querySelectorAll('.count-item').length
    const btn = [...document.querySelectorAll('.choice')].find((b) => b.textContent?.trim() === String(n))
@@ -301,7 +378,7 @@ const answered = await interact(
   `({
     celebrated: !!document.querySelector('.celebration'),
     feedback: document.querySelector('.feedback')?.textContent?.trim() ?? '',
-    stars: localStorage.getItem('pips-playroom.stars.v1') ?? '',
+    stars: localStorage.getItem('charlies-playroom.stars.v1') ?? '',
   })`,
   1100,
 )
@@ -318,7 +395,20 @@ const backToMenu = await interact(
 if (backToMenu.hash === '' || backToMenu.hash === '#/') ok('the in-app Home button returns to the menu')
 else bad('Home button did not return to the menu', `${backToMenu.hash} / ${backToMenu.cards} cards`)
 
+step('the other three games')
+/**
+ * Every game gets the same look, so every game gets the same test: the question
+ * and all three answers have to be visible together, on this screen, right now.
+ */
+for (const game of ['Letters & Words', 'What Comes Next?', 'Colors']) {
+  await goHome()
+  const opened = await interact(openGame(game), `location.hash`, 700)
+  ok(`opening ${game}`, opened)
+  await fitsOnScreen(game)
+}
+
 step('coloring book')
+await goHome()
 const coloring = await interact(
   openGame('Coloring Book'),
   `({

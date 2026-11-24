@@ -21,7 +21,7 @@ if (-not $chrome) {
     throw 'Google Chrome not found - it is used to rasterise the launcher art.'
 }
 
-$temp = Join-Path $env:TEMP "pip-icons-$(Get-Random)"
+$temp = Join-Path $env:TEMP "charlie-icons-$(Get-Random)"
 New-Item -ItemType Directory -Path $temp | Out-Null
 
 function Convert-Png([string]$svgName, [string]$outName, [int]$size) {

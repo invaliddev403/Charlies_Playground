@@ -44,8 +44,8 @@ export function Instruction({ text, say }: InstructionProps) {
   return (
     <div className="instruction__row">
       <h2 className="instruction">{text}</h2>
-      <Btn variant="icon" sound="none" aria-label="Hear it again" title="Hear it again" onClick={() => speak(say ? `${text}. ${say}` : text)}>
-        🔁
+      <Btn sound="none" onClick={() => speak(say ? `${text}. ${say}` : text)}>
+        🔊 Say it again
       </Btn>
     </div>
   )

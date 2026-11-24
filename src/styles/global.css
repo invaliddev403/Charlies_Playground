@@ -1,5 +1,5 @@
 /*
- * Pip's Playroom - global styles
+ * Charlie's Playroom - global styles
  *
  * Design rules for this codebase:
  *  - Big targets (never under 64px) so fine motor control is not part of the test.
@@ -541,6 +541,13 @@ button {
   border: 3px solid rgb(0 0 0 / 12%);
 }
 
+/* The color being asked about, shown large above the answers. In the markup it
+ * is the same swatch as the ones in the answers, only bigger. */
+.swatch--prompt {
+  width: 130px;
+  height: 130px;
+}
+
 .mix-row {
   display: flex;
   align-items: center;
@@ -946,27 +953,42 @@ button {
   }
 }
 
-/* Sideways there is room to the left and right but very little up and down, so
- * the job here is to keep everything reachable without scrolling: sizes follow
- * the height, and things that were stacked move beside each other. */
-@media (orientation: landscape) and (max-height: 780px) {
+/* Sideways there is room to the left and right, and the amount up and down
+ * varies wildly between a phone (330px), this tablet's WebView (732px) and the
+ * same tablet on a WebView that lets the app draw behind the status bar (800px).
+ * So the rearranging below asks only about width: sideways and wide enough to
+ * put things beside each other. Shrinking to fit a short screen is a separate
+ * question, answered by the height rules above and below. */
+@media (orientation: landscape) and (min-width: 780px) {
   /* The menu matters most: five games, all visible at once, because a card that
-   * sits below the bottom edge might as well not exist. */
+   * sits below the bottom edge might as well not exist. There is room beside
+   * the title sideways, so the star count moves in next to it instead of taking
+   * a row of its own. */
   .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px 18px;
     padding: 8px 4px 0;
   }
 
   .hero__title {
+    grid-column: 1;
+    grid-row: 1;
     font-size: clamp(1.5rem, 4.6vh, 2.2rem);
     margin-bottom: 2px;
   }
 
   .hero__sub {
+    grid-column: 1;
+    grid-row: 2;
     font-size: 1rem;
   }
 
   .hero__stars {
-    margin-top: 8px;
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    margin-top: 0;
   }
 
   .star-hud {
@@ -1032,11 +1054,11 @@ button {
 }
 
 /* Settings is for a grown-up, but the same rule holds: a switch that is below
- * the bottom edge is a switch nobody finds. Sideways there is room beside the
- * words, so the rows sit in two columns and all of them, Done included, are on
- * screen at once. Narrow screens keep the single column, which reads better,
- * and the panel scrolls inside itself. */
-@media (orientation: landscape) and (max-height: 780px) and (min-width: 780px) {
+ * the bottom edge is a switch nobody finds. Sideways and wide there is room
+ * beside the words, so the rows sit in two columns and all of them, Done
+ * included, are on screen at once. Narrow screens keep the single column, which
+ * reads better, and the panel scrolls inside itself. */
+@media (orientation: landscape) and (min-width: 780px) {
   .modal__panel {
     width: min(100%, 880px);
     display: grid;
@@ -1055,5 +1077,397 @@ button {
    * back to the left, so there is one obvious place to be finished. */
   .modal__panel > .toolbar {
     grid-column: 2;
+  }
+}
+
+/* ---------- a phone turned sideways ---------- */
+
+/* A phone on its side leaves about 330px of height: enough for a question and
+ * three answers, nothing else. So everything vertical shrinks - the top bar,
+ * the level names, the gaps, the answer cards - while nothing is hidden, moved
+ * or made harder to hit than a comfortable 44px. Below that we would rather the
+ * screen asked to be turned than offer a target a small child cannot aim at.
+ * The order of things on screen never changes, only how much room they take. */
+@media (max-height: 560px) {
+  .topbar {
+    gap: 8px;
+    padding: calc(4px + var(--sa-top)) calc(12px + var(--sa-right)) 4px
+      calc(12px + var(--sa-left));
+  }
+
+  .topbar__title {
+    font-size: 1.05rem;
+  }
+
+  .btn {
+    min-height: 44px;
+    padding: 6px 12px;
+    font-size: 1rem;
+  }
+
+  .btn--icon {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 10px;
+    font-size: 1.25rem;
+  }
+
+  .app__body {
+    padding: 2px calc(12px + var(--sa-right)) 14px calc(12px + var(--sa-left));
+  }
+
+  .hero {
+    padding: 4px 2px 0;
+  }
+
+  .hero__title {
+    font-size: 1.4rem;
+  }
+
+  .hero__sub {
+    font-size: 0.95rem;
+  }
+
+  .home-grid {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .game-card {
+    padding: 10px 8px;
+  }
+
+  .game-card__icon {
+    font-size: 1.8rem;
+  }
+
+  .game-card__title {
+    font-size: 1rem;
+  }
+
+  .game-card__sub {
+    font-size: 0.85rem;
+  }
+
+  .game-card__stars {
+    margin-top: 2px;
+    font-size: 0.95rem;
+  }
+
+  .level-picker {
+    gap: 2px;
+    padding: 3px;
+  }
+
+  .level-picker__btn {
+    min-height: 34px;
+    padding: 2px 12px;
+    font-size: 0.95rem;
+  }
+
+  .game__stage {
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .instruction {
+    font-size: 1.1rem;
+  }
+
+  .instruction__row {
+    gap: 6px;
+  }
+
+  .prompt-display {
+    min-height: 56px;
+    padding: 6px 12px;
+    gap: 10px;
+  }
+
+  .big-letter {
+    font-size: 2.6rem;
+  }
+
+  .big-emoji {
+    font-size: 2rem;
+  }
+
+  .count-stage {
+    gap: 6px;
+  }
+
+  .count-item {
+    width: 44px;
+    height: 44px;
+    font-size: 1.3rem;
+    border-radius: 10px;
+  }
+
+  .count-total {
+    font-size: 1.1rem;
+  }
+
+  .pattern-row {
+    gap: 6px;
+  }
+
+  .pattern-slot {
+    width: 44px;
+    border-radius: 10px;
+  }
+
+  .swatch {
+    height: 40px;
+    border-radius: 10px;
+  }
+
+  .swatch--prompt {
+    width: 56px;
+    height: 56px;
+  }
+
+  .mix-dot {
+    width: clamp(44px, 14vh, 72px);
+    border-width: 3px;
+  }
+
+  .choices {
+    gap: 8px;
+  }
+
+  .choice {
+    flex: 1 1 30%;
+    max-width: 240px;
+    min-height: 76px;
+    padding: 6px;
+    gap: 2px;
+    border-width: 3px;
+    border-radius: var(--radius-small);
+    font-size: 1rem;
+  }
+
+  .choice__emoji,
+  .choice__glyph {
+    font-size: 1.9rem;
+  }
+
+  .choice__label {
+    font-size: 0.95rem;
+  }
+
+  .feedback {
+    min-height: 28px;
+    font-size: 1.05rem;
+  }
+
+  .toolbar {
+    gap: 6px;
+  }
+
+  .palette {
+    gap: 6px;
+  }
+
+  .palette__swatch {
+    width: 40px;
+    height: 40px;
+  }
+
+  .coloring {
+    gap: 6px;
+  }
+
+  .coloring__canvas-wrap canvas {
+    max-width: min(100%, 52vw);
+    max-height: calc(100dvh - var(--sa-top) - var(--sa-bottom) - 24px);
+  }
+
+  .celebration__word {
+    font-size: 1.5rem;
+  }
+
+  .modal__panel {
+    padding: 16px;
+  }
+
+  .modal__title {
+    font-size: 1.3rem;
+  }
+
+  .modal__hint {
+    margin-bottom: 10px;
+  }
+
+  .setting-row {
+    padding: 8px 0;
+    gap: 10px;
+  }
+
+  .setting-row__name {
+    font-size: 1rem;
+  }
+
+  .setting-row__help {
+    font-size: 0.9rem;
+  }
+
+  /* The coloring buttons are the only place the words are long, and two lines
+   * each is what pushes them off a sideways phone. */
+  .coloring > .toolbar .btn {
+    font-size: 0.85rem;
+    padding: 6px 8px;
+  }
+}
+
+/* ---------- a phone standing up ---------- */
+
+/* A phone standing up is the one shape where the picture's fixed height is
+ * wrong: 66vh of a tall screen leaves nothing for 14 crayons and 4 buttons, and
+ * they land below the bottom edge where a child cannot reach them. So here the
+ * crayons become a smaller circle, the buttons a smaller line of words, and the
+ * picture takes exactly the height that is left - small, but whole, with every
+ * crayon in sight. */
+@media (orientation: portrait) and (max-width: 720px) {
+  .topbar__title {
+    font-size: 1.15rem;
+  }
+
+  .btn--icon {
+    min-width: 52px;
+    min-height: 52px;
+    padding: 0 10px;
+    font-size: 1.35rem;
+  }
+
+  .app__body {
+    padding-bottom: 18px;
+  }
+
+  .coloring {
+    gap: 8px;
+  }
+
+  .coloring > .instruction__row .instruction {
+    font-size: 1.05rem;
+  }
+
+  /* "🔊 Say it again" is worth its words, but at 393px the question and a
+   * 64px-tall button will not share a line, and the line they push down belongs
+   * to the third answer. So on a phone standing up the button is a compact
+   * 44px - still an easy target - and the question stops short enough to keep
+   * them together. */
+  .instruction__row {
+    gap: 8px;
+  }
+
+  .instruction__row .instruction {
+    font-size: 1.1rem;
+    max-width: 24ch;
+  }
+
+  .instruction__row .btn {
+    min-height: 44px;
+    padding: 6px 10px;
+    font-size: 0.9rem;
+  }
+
+  .palette {
+    gap: 8px;
+  }
+
+  .palette__swatch {
+    width: 48px;
+    height: 48px;
+    border-width: 3px;
+  }
+
+  .coloring > .toolbar {
+    gap: 6px;
+  }
+
+  .coloring > .toolbar .btn {
+    min-height: 48px;
+    padding: 6px 10px;
+    font-size: 0.9rem;
+  }
+
+  .coloring > .feedback {
+    min-height: 24px;
+    font-size: 1rem;
+  }
+
+  /* Measured at this width: the top bar, the words, three rows of crayons, the
+   * message and the buttons - and the gaps between them - take 572px, so this
+   * leaves the rest for the picture. Tight, and on purpose: a picture small
+   * enough to sit beside every crayon beats a big one whose Undo button is
+   * somewhere below the bottom edge. Turn the phone sideways, or use a tablet,
+   * and the picture grows by itself. */
+  .coloring__canvas-wrap canvas {
+    max-height: calc(100dvh - var(--sa-top) - var(--sa-bottom) - 578px);
+  }
+
+  .page-grid {
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 10px;
+  }
+}
+
+/* ---------- sideways and very short ---------- */
+
+/* A sideways phone has one thing going for it: width. So the question moves to
+ * the left and the answers to the right, which is the same arrangement the
+ * coloring book uses with its picture and its crayons. It keeps the question and
+ * all three answers on screen together - the rule everything else here serves -
+ * without turning the answers into small, hard-to-hit targets, which is what
+ * squeezing them into a single column at 330px tall would mean. The answers stay
+ * in the same order, still tappable at 58px. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .game__stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 6px 20px;
+  }
+
+  .game__stage > .instruction__row {
+    grid-area: 1 / 1;
+  }
+
+  .game__stage > .prompt-display,
+  .game__stage > .pattern-row,
+  .game__stage > .count-stage {
+    grid-area: 2 / 1;
+  }
+
+  .game__stage > .toolbar {
+    grid-area: 3 / 1;
+  }
+
+  .game__stage > .choices {
+    grid-area: 1 / 2 / span 3;
+    flex-direction: column;
+    width: 100%;
+    max-width: 320px;
+    gap: 6px;
+  }
+
+  .game__stage > .feedback {
+    grid-area: 4 / 2;
+    text-align: left;
+  }
+
+  .choice {
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: none;
+    min-height: 58px;
+    flex-direction: row;
+    gap: 10px;
+  }
+
+  .swatch {
+    width: 56px;
+    height: 36px;
   }
 }

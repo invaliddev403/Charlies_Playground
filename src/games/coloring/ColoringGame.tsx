@@ -356,8 +356,8 @@ export function ColoringGame() {
     <section className="coloring">
       <div className="instruction__row">
         <h2 className="instruction">Pick a color, then tap a shape</h2>
-        <Btn variant="icon" sound="none" aria-label="Hear it again" onClick={() => speak('Pick a color, then tap a shape to fill it in.')}>
-          🔁
+        <Btn sound="none" onClick={() => speak('Pick a color, then tap a shape to fill it in.')}>
+          🔊 Say it again
         </Btn>
       </div>
 

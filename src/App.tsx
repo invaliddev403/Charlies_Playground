@@ -61,7 +61,7 @@ function Playroom() {
     <div className="app">
       <NativeBehavior isHome={!game} onHome={() => navigate('')} />
       <TopBar
-        title={game ? game.title : "Pip's Playroom"}
+        title={game ? game.title : "Charlie's Playroom"}
         gameId={game ? game.id : null}
         onHome={() => navigate('')}
         settingsOpen={settingsOpen}

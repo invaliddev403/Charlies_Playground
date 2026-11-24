@@ -11,8 +11,8 @@ import type { CapacitorConfig } from '@capacitor/cli'
  * app on the Play Store.
  */
 const config: CapacitorConfig = {
-  appId: 'com.playroom.pip',
-  appName: "Pip's Playroom",
+  appId: 'com.playroom.charlie',
+  appName: "Charlie's Playroom",
   webDir: 'dist',
   backgroundColor: '#f1ece1',
   android: {

@@ -30,7 +30,7 @@ const DEFAULT_SETTINGS: Settings = {
   bigText: false,
 }
 
-const STORAGE_KEY = 'pips-playroom.settings.v1'
+const STORAGE_KEY = 'charlies-playroom.settings.v1'
 
 function readSettings(): Settings {
   try {

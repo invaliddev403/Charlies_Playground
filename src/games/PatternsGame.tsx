@@ -115,7 +115,7 @@ export function PatternsGame() {
         </div>
 
         <Btn sound="none" onClick={() => speak(spokenRhythm || rhythm)}>
-          🔁 Say the pattern
+          🔊 Say the pattern
         </Btn>
 
         <div className="choices">

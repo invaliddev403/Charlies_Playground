@@ -11,13 +11,13 @@ export function Home({ onOpen }: { onOpen: (gameId: string) => void }) {
   useEffect(() => {
     if (welcomed) return
     welcomed = true
-    speak("Welcome to Pip's Playroom! Pick a game to play.")
+    speak("Welcome to Charlie's Playroom! Pick a game to play.")
   }, [])
 
   return (
     <>
       <div className="hero">
-        <h1 className="hero__title">Pip&apos;s Playroom</h1>
+        <h1 className="hero__title">Charlie&apos;s Playroom</h1>
         <p className="hero__sub">
           Pick a game. There is no timer, no losing and no game over. You can play again and again.
         </p>

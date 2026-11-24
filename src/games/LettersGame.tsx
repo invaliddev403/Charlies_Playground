@@ -122,14 +122,8 @@ export function LettersGame() {
               <span style={{ fontSize: '2rem', fontWeight: 800 }}>{round.target.word}</span>
             </>
           )}
-          <Btn
-            variant="icon"
-            sound="none"
-            aria-label="Hear the word"
-            title="Hear the word"
-            onClick={() => speak(round.asksForPicture ? round.target.letter : round.target.word)}
-          >
-            👂
+          <Btn sound="none" onClick={() => speak(round.asksForPicture ? round.target.letter : round.target.word)}>
+            🔊 Hear the word
           </Btn>
         </div>
 

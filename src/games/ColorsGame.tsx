@@ -83,7 +83,7 @@ export function ColorsGame() {
             <span style={{ fontSize: '2.2rem', fontWeight: 800 }}>{round.target.name}</span>
           )}
           {round.kind === 'name' && (
-            <span className="swatch" style={{ background: round.target.hex, height: 130, width: 130 }} aria-hidden="true" />
+            <span className="swatch swatch--prompt" style={{ background: round.target.hex }} aria-hidden="true" />
           )}
           {round.kind === 'mix' && mixLeft && mixRight && (
             <div className="mix-row">

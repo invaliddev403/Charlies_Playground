@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 
 export type Stars = Record<string, number>
 
-const STORAGE_KEY = 'pips-playroom.stars.v1'
+const STORAGE_KEY = 'charlies-playroom.stars.v1'
 
 function readStars(): Stars {
   try {

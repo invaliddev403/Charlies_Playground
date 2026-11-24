@@ -1,4 +1,4 @@
-package com.playroom.pip;
+package com.playroom.charlie;
 
 import com.getcapacitor.BridgeActivity;
 
