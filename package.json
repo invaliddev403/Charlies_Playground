@@ -1,0 +1,26 @@
+{
+  "name": "pips-playroom",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "A calm, sensory-friendly web playroom for early learners (ages 6-7)",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "check": "node --experimental-strip-types scripts/logic-check.ts"
+  },
+  "dependencies": {
+    "pdfjs-dist": "^5.7.284",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "typescript": "^5.9.0",
+    "vite": "^8.3.8"
+  }
+}
