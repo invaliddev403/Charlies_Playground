@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2732 2732" width="2732" height="2732">
+  <!--
+    Launch screen art: the same star, smaller and centred, on a transparent
+    canvas. Capacitor paints the configured background colour (#f1ece1) behind
+    it, so the splash blends into the app instead of flashing a white page.
+  -->
+  <g transform="translate(1366 1400)">
+    <ellipse cx="0" cy="452" rx="300" ry="48" fill="#ffffff" opacity="0.35" />
+
+    <g transform="scale(3.6)">
+      <polygon
+        points="0,-100 30.56,-42.07 95.11,-30.9 49.46,16.07 58.78,80.9 0,52 -58.78,80.9 -49.46,16.07 -95.11,-30.9 -30.56,-42.07"
+        fill="#e0a13a"
+        stroke="#2f7d78"
+        stroke-width="17"
+        stroke-linejoin="round"
+      />
+    </g>
+
+    <g fill="#463f36">
+      <circle cx="-77" cy="-30" r="26" />
+      <circle cx="77" cy="-30" r="26" />
+    </g>
+    <path d="M -72 52 Q 0 128 72 52" fill="none" stroke="#463f36" stroke-width="24" stroke-linecap="round" />
+    <g fill="#d98c9a" opacity="0.55">
+      <circle cx="-147" cy="42" r="30" />
+      <circle cx="147" cy="42" r="30" />
+    </g>
+  </g>
+
+  <g fill="#7fa8ce" opacity="0.7">
+    <circle cx="700" cy="760" r="30" />
+    <circle cx="2050" cy="900" r="22" />
+    <circle cx="1960" cy="1990" r="28" />
+  </g>
+  <g fill="#d98c9a" opacity="0.7">
+    <circle cx="790" cy="1980" r="22" />
+    <circle cx="620" cy="1380" r="18" />
+    <circle cx="2130" cy="1420" r="18" />
+  </g>
+</svg>

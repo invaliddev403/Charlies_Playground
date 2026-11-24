@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import { sfx } from './audio'
+import { buzz } from './haptics'
 import type { ChoiceState } from '../components/ui'
 
 /**
@@ -26,12 +27,14 @@ export function useAnswer(correctId: string, hintAfter = 2) {
         setPicked(correctId)
         setCelebration((token) => token + 1)
         sfx.correct()
+        void buzz.correct()
         return 'right'
       }
       setPicked(id)
       setMistakes((m) => m + 1)
       setPulseKey((k) => k + 1)
       sfx.tryAgain()
+      void buzz.tryAgain()
       return 'nope'
     },
     [picked, correctId],

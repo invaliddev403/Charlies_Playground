@@ -29,6 +29,14 @@
   --fs-body: 1.15rem;
   --fs-lead: 1.7rem;
   --fs-title: 2.4rem;
+
+  /* Phone edges. Inside the Android app Capacitor writes --safe-area-inset-*
+   * from the real status bar / gesture bar heights; in a browser we fall back to
+   * the CSS env() values and then to zero, so nothing ever hides under a notch. */
+  --sa-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --sa-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --sa-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+  --sa-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
 }
 
 :root[data-theme='bright'] {
@@ -89,6 +97,7 @@ button {
 
 .app {
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
 }
@@ -98,7 +107,7 @@ button {
   width: 100%;
   max-width: 1100px;
   margin: 0 auto;
-  padding: 8px 18px 40px;
+  padding: 8px calc(18px + var(--sa-right)) calc(40px + var(--sa-bottom)) calc(18px + var(--sa-left));
 }
 
 .topbar {
@@ -108,7 +117,8 @@ button {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 12px 18px;
+  /* Extra top space so the Home button is never under the phone's status bar. */
+  padding: calc(12px + var(--sa-top)) calc(18px + var(--sa-right)) 12px calc(18px + var(--sa-left));
   background: var(--paper);
   border-bottom: 3px solid var(--line);
 }
@@ -707,7 +717,8 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 18px;
+  padding: max(18px, calc(18px + var(--sa-top))) calc(18px + var(--sa-right))
+    max(18px, calc(18px + var(--sa-bottom))) calc(18px + var(--sa-left));
   background: rgb(47 59 58 / 45%);
   z-index: 80;
 }
@@ -751,6 +762,16 @@ button {
 }
 
 .setting-row__help {
+  color: var(--ink-soft);
+  font-size: 0.98rem;
+}
+
+.setting-note {
+  margin: 10px 0 0;
+  padding: 12px 14px;
+  border-radius: var(--radius-small);
+  background: var(--surface-2);
+  border: 2px solid var(--line);
   color: var(--ink-soft);
   font-size: 0.98rem;
 }

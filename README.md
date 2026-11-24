@@ -1,11 +1,12 @@
 # Pip's Playroom 🌈
 
-A calm, sensory-friendly web playroom for children around **6-7 years old** who are on
+A calm, sensory-friendly playroom for children around **6-7 years old** who are on
 the autism spectrum and still learning the basics: counting, letters, shapes, patterns,
 colors - plus a coloring book that can use your own PDF coloring pages.
 
-Built with **Vite + React + TypeScript**. No backend, no accounts, no ads. Everything
-runs in the browser and nothing a child does ever leaves the device.
+Built with **Vite + React + TypeScript**, wrapped for Android with **Capacitor**. No
+backend, no accounts, no ads. Everything runs on the device and nothing a child does
+ever leaves it.
 
 ---
 
@@ -13,17 +14,82 @@ runs in the browser and nothing a child does ever leaves the device.
 
 ```bash
 npm install
-npm run dev      # http://localhost:5173
+npm run dev      # http://localhost:5173  (browser)
 ```
 
 Other useful commands:
 
 ```bash
-npm run build      # type-check + production build into dist/
-npm run preview    # serve the production build locally
-npm run typecheck  # tsc only
-npm run check      # logic smoke tests (no browser needed)
+npm run build       # type-check + production build into dist/
+npm run preview     # serve the production build locally
+npm run typecheck   # tsc only
+npm run check       # logic smoke tests (no browser needed)
+
+npm run android:apk # build an installable debug APK (see "On Android")
+npm run android:run # build, then install and launch on a connected device
 ```
+
+---
+
+## On Android
+
+The web layer is the app; Capacitor puts it in a normal Android shell and adds the few
+things a browser cannot do. All of it is in `src/lib/platform.ts`, `src/lib/haptics.ts`,
+`src/lib/saveImage.ts` and `src/components/NativeBehavior.tsx`, and every one of them
+falls back to the browser equivalent, so `npm run dev` still behaves like the app.
+
+What the Android build adds:
+
+| Native piece | Why it is here |
+| ------------ | -------------- |
+| **Device text-to-speech** | Android's WebView has no `speechSynthesis`, and spoken instructions are the most important accessibility feature in this app |
+| **Gentle vibration** | A short soft buzz on a right answer, a light tap on "try again" - with its own switch in Settings, because some children hate buzzing |
+| **Screen stays awake** | Nothing should dim mid-round: unlocking a phone is a whole other task |
+| **Back button = Home** | Back leaves a game for the menu; from the menu it minimises instead of quitting |
+| **Save or share a picture** | WebView cannot download files, so finished coloring pages go to the system share sheet |
+| **Portrait + safe areas** | No reflow, and nothing hides under the status bar or a notch |
+| **Cream launch screen** | No white flash; the splash is the same star as the icon |
+
+### Build the APK
+
+```bash
+npm run android:apk
+```
+
+That runs `tsc`, `vite build`, `cap sync android` and `gradlew assembleDebug`. The result
+is `android/app/build/outputs/apk/debug/app-debug.apk` - copy it to the phone and open it
+(you will have to allow "install unknown apps" once). With a device plugged in and USB
+debugging on, `npm run android:run` installs and launches it directly.
+
+Requirements, all already present on the machine this was built on:
+
+* An Android SDK with **platform 36** and **build-tools 36** (`ANDROID_HOME`), and any
+  JDK 17+ - Android Studio's bundled JBR works. `android/local.properties` holds the SDK
+  path and is not committed.
+* **JDK 21** for Capacitor's plugins. If it is missing, Gradle fetches one automatically
+  through the foojay resolver declared in `android/settings.gradle`.
+
+Before publishing anywhere, change `appId` in `capacitor.config.ts` - it is the app's
+permanent identity - and put a real keystore behind a release build
+(`gradlew assembleRelease` / `bundleRelease`). The debug APK is for trying it out.
+
+**Permissions, in plain words.** The app asks for two: *vibrate* (the gentle buzz you can
+switch off in Settings) and *internet* (only used by Capacitor's live-reload while
+developing - the playroom itself loads everything from inside the app and makes no
+requests). Speech uses the phone's own voice, files are opened by Android's own picker,
+and saved pictures go through the share sheet. No accounts, no analytics, no ads.
+
+### The icon
+
+`resources/icon-art.svg` and `resources/splash-art.svg` are the source of truth:
+
+```bash
+npm run android:icons:art   # rasterise them with headless Chrome -> resources/*.png
+npm run android:icons       # cut all densities + adaptive icon + splashes
+```
+
+The star in the icon is deliberately small: Android masks launcher icons to a circle and
+anything outside the middle 66% is cut off.
 
 ---
 
@@ -65,9 +131,12 @@ keep the reason.
 * The counting tone walks up a scale, so counting *sounds* like it is going somewhere.
 
 **Reading is never the barrier**
-* Every instruction, word, letter and number is spoken out loud with the browser voice.
+* Every instruction, word, letter and number is spoken out loud - the browser voice in
+  the web build, the phone's own speech engine in the Android app.
 * A 🔁 button repeats it, and each answer option can be heard by tapping it.
 * Speech is slow (rate 0.82) with clear, common words.
+* If a device has no speech voice installed, Settings says so plainly instead of
+  appearing broken.
 
 **Low visual arousal by default**
 * Calm theme: warm paper background, muted teal/sun/berry accents, no saturated flashes.
@@ -80,9 +149,9 @@ keep the reason.
 * Coloring uses tap-to-fill, not a brush: no precision needed, no coloring outside lines.
 
 **Always in control**
-* Settings: sound, spoken voice, animations, bigger text, bright colors.
+* Settings: sound, vibration, spoken voice, animations, bigger text, bright colors.
 * "Animations off" removes *all* movement, including celebrations, in one switch.
-* Everything is remembered per device in `localStorage`; "Start over" clears the stars.
+* Everything is remembered per device; "Start over" clears the stars.
 
 ---
 
@@ -114,6 +183,7 @@ Good pages: thick, closed black lines on white. Thin scanned pencil art works le
 ## Project shape
 
 ```
+capacitor.config.ts       Android shell: app id, splash colours, backup
 src/
   App.tsx                 hash router + providers (the only screen switcher)
   components/
@@ -123,6 +193,7 @@ src/
     ui.tsx                Btn, Choice, Instruction, Feedback, LevelPicker, useSpokenText
     ShapeGlyph.tsx        SVG shapes (so colors are exact, unlike emoji)
     Celebration.tsx       the quiet star burst
+    NativeBehavior.tsx    keep-awake, back button, status bar - app only
   games/
     registry.ts           the game list used by the menu and the router
     CountGame.tsx
@@ -130,22 +201,31 @@ src/
     PatternsGame.tsx
     ColorsGame.tsx
     coloring/
-      ColoringGame.tsx    picker, palette, tap-to-fill, undo, save PNG
+      ColoringGame.tsx    picker, palette, tap-to-fill, undo, save picture
       pages.ts            built-in SVG line art pages
       lineart.ts          any picture -> ink layer + wall map
       floodFill.ts        scanline flood fill + 1px bleed into the outline
+      paint.ts            fills a region without covering the lines
       pdf.ts              pdf.js, loaded only when a PDF is opened
       external.ts         public/coloring/manifest.json
   lib/
-    settings.tsx          sensory settings + localStorage
-    progress.tsx          star collection + localStorage
+    settings.tsx          sensory settings + persisted storage
+    progress.tsx          star collection + persisted storage
     audio.ts              soft WebAudio tones only
-    speech.ts             slow, clear speech output
+    speech.ts             slow, clear speech (web speechSynthesis or device TTS)
+    haptics.ts            soft vibration, with its own switch
+    platform.ts           isNative - the one place that asks what we run on
+    saveImage.ts          download in a browser, share sheet on Android
     useAnswer.ts          the shared answer behaviour (hint after 2 misses)
     random.ts             shuffle / pick / choices helpers
     palette.ts            color names and paint mixing table
 scripts/
   logic-check.ts          node-run tests for the pure logic
+resources/
+  icon-art.svg            launcher + splash art, and render.ps1 to rasterise them
+  splash-art.svg
+android/                  generated by Capacitor, then tuned by hand
+                          (portrait lock, cream status bar, no force-dark)
 ```
 
 ### Adding a game
@@ -164,15 +244,15 @@ Keep new games to three choices, one instruction, and a spoken version of everyt
 
 * **Best in Chrome or Edge** on a tablet or laptop - the spoken voice and the soft
   sounds both come from the browser. Safari works, but its voices can sound faster
-  and flatter.
+  and flatter. On a phone, use the Android app: it has a real speech engine.
 * **Sound starts after the first tap.** Browsers block audio until a person touches
   the page, so nothing plays on load. That fits the design anyway: no surprises.
 * **The Coloring Book is tap-to-fill with a mouse or finger.** There is no
   keyboard-only way to choose where the color goes; the rest of the playroom is
   fully keyboard reachable.
-* **One profile per device.** Settings and stars live in that browser's
-  `localStorage`. Two children sharing a device share the stars unless one uses a
-  different browser profile.
+* **One profile per device.** Settings and stars live in that browser's or app's own
+  storage. Two children sharing a device share the stars unless one uses a different
+  browser profile.
 * **Printed pages work best** with thick closed outlines. Pale pencil scans or
   photos do not turn into good coloring pages.
 

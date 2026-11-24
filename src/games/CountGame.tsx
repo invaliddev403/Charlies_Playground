@@ -4,6 +4,7 @@ import { Celebration } from '../components/Celebration'
 import { useAnswer } from '../lib/useAnswer'
 import { choices, pick, randInt } from '../lib/random'
 import { sfx } from '../lib/audio'
+import { buzz } from '../lib/haptics'
 import { speak } from '../lib/speech'
 import { useProgress } from '../lib/progress'
 
@@ -100,6 +101,7 @@ export function CountGame() {
       const next = tapped.filter((n) => n !== null).length + 1
       speak(NUMBER_WORDS[next])
       sfx.count(next - 1)
+      void buzz.tick()
       setTapped((prev) => {
         const copy = [...prev]
         copy[index] = next

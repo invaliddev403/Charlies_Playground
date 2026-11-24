@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Btn } from '../../components/ui'
 import { CRAYONS } from '../../lib/palette'
 import { sfx } from '../../lib/audio'
+import { buzz } from '../../lib/haptics'
+import { savePng as savePictureFile } from '../../lib/saveImage'
 import { speak } from '../../lib/speech'
 import { useProgress } from '../../lib/progress'
 import { BUILT_IN_PAGES } from './pages'
@@ -224,6 +226,7 @@ export function ColoringGame() {
       setUndoCount(opsRef.current.length)
       setNote('')
       sfx.pop()
+      void buzz.tick()
 
       fillsThisPage.current += 1
       if (fillsThisPage.current === 6) award('coloring')
@@ -247,7 +250,7 @@ export function ColoringGame() {
     speak('A clean page again.')
   }, [art, redraw])
 
-  const savePng = useCallback(() => {
+  const savePicture = useCallback(async () => {
     if (!art || !paintRef.current || !inkRef.current) return
     const out = document.createElement('canvas')
     out.width = art.width
@@ -258,10 +261,12 @@ export function ColoringGame() {
     ctx.fillRect(0, 0, art.width, art.height)
     ctx.drawImage(paintRef.current, 0, 0)
     ctx.drawImage(inkRef.current, 0, 0)
-    const link = document.createElement('a')
-    link.download = `${(title || 'coloring-page').replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.png`
-    link.href = out.toDataURL('image/png')
-    link.click()
+
+    const outcome = await savePictureFile(out.toDataURL('image/png'), title || 'coloring-page', 'My coloring page')
+    if (outcome === 'failed') {
+      setNote('This device would not let the picture be saved. Try again, or ask a grown-up.')
+      return
+    }
     speak('Saved!')
   }, [art, title])
 
@@ -386,7 +391,7 @@ export function ColoringGame() {
           ↩️ Undo
         </Btn>
         <Btn onClick={clearAll}>🧽 Start the page again</Btn>
-        <Btn onClick={savePng}>💾 Save picture</Btn>
+        <Btn onClick={() => void savePicture()}>💾 Save picture</Btn>
         <Btn onClick={() => setChoosing(true)}>🖼️ Other pictures</Btn>
       </div>
 

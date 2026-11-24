@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Pip\'s Playroom</string>
+    <string name="title_activity_main">Pip\'s Playroom</string>
+    <string name="package_name">com.playroom.pip</string>
+    <string name="custom_url_scheme">com.playroom.pip</string>
+</resources>

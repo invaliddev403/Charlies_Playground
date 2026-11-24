@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Home } from './components/Home'
+import { NativeBehavior } from './components/NativeBehavior'
 import { TopBar } from './components/TopBar'
 import { gameById } from './games/registry'
 import { CountGame } from './games/CountGame'
@@ -58,6 +59,7 @@ function Playroom() {
 
   return (
     <div className="app">
+      <NativeBehavior isHome={!game} onHome={() => navigate('')} />
       <TopBar
         title={game ? game.title : "Pip's Playroom"}
         gameId={game ? game.id : null}

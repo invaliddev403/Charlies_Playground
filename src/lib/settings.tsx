@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { setSoundEnabled } from './audio'
+import { setHapticsEnabled } from './haptics'
 import { setVoiceEnabled } from './speech'
 
 export type Theme = 'calm' | 'bright'
@@ -8,8 +9,10 @@ export type Theme = 'calm' | 'bright'
 export interface Settings {
   /** `calm` uses a muted, low-arousal palette. `bright` is more saturated and playful. */
   theme: Theme
-  /** Soft generated sound effects (no jingles, no background music). */
+  /** Soft, gentle sound effects. */
   sound: boolean
+  /** Short, soft vibration when an answer lands. Some children hate this. */
+  haptics: boolean
   /** Read words and instructions out loud. */
   voice: boolean
   /** Animations. Turning this off removes all movement. */
@@ -21,6 +24,7 @@ export interface Settings {
 const DEFAULT_SETTINGS: Settings = {
   theme: 'calm',
   sound: true,
+  haptics: true,
   voice: true,
   motion: true,
   bigText: false,
@@ -58,6 +62,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   }, [settings.theme, settings.motion, settings.bigText])
 
   useEffect(() => setSoundEnabled(settings.sound), [settings.sound])
+  useEffect(() => setHapticsEnabled(settings.haptics), [settings.haptics])
   useEffect(() => setVoiceEnabled(settings.voice), [settings.voice])
 
   useEffect(() => {

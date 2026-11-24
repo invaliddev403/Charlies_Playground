@@ -1,8 +1,8 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { useSettings } from '../lib/settings'
 import type { Settings } from '../lib/settings'
 import { useProgress } from '../lib/progress'
-import { stopSpeaking } from '../lib/speech'
+import { getSpeechSupport, onSpeechSupport, stopSpeaking } from '../lib/speech'
 import { Btn } from './ui'
 
 interface ToggleRowProps {
@@ -39,6 +39,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
   const settings = useSettings()
   const { total, reset: resetStars } = useProgress()
   const panelRef = useRef<HTMLDivElement>(null)
+  const speechSupport = useSyncExternalStore(onSpeechSupport, getSpeechSupport)
 
   useEffect(() => {
     panelRef.current?.querySelector<HTMLElement>('.toggle')?.focus()
@@ -70,11 +71,23 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
           on={settings.sound}
         />
         <ToggleRow
+          name="Vibration"
+          help="A short, soft buzz when an answer lands. Turn off if buzzing feels bad."
+          setting="haptics"
+          on={settings.haptics}
+        />
+        <ToggleRow
           name="Read out loud"
           help="Words and instructions are spoken, so reading is never a barrier."
           setting="voice"
           on={settings.voice}
         />
+        {speechSupport === 'missing' && (
+          <p className="setting-note">
+            No speech voice was found on this device, so words cannot be read out. In Android
+            settings, open System → Languages → Text-to-speech and pick a voice.
+          </p>
+        )}
         <ToggleRow
           name="Animations"
           help="Off removes all movement, including the star celebration."

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!--
+    Launcher art, kept in source so it can be edited and re-rendered rather than
+    shipped as an untraceable bitmap. Render with resources/render.ps1.
+
+    Sizing matters here: Android 8+ masks launcher icons to a circle whose safe
+    area is the middle 66% of this canvas (a circle of radius ~313 around the
+    centre). Every point of the star is inside that circle, so no tip gets cut
+    off on any phone.
+  -->
+  <rect width="1024" height="1024" fill="#f1ece1" />
+
+  <g transform="translate(512 534)">
+    <g transform="scale(2.15)">
+      <polygon
+        points="0,-100 30.56,-42.07 95.11,-30.9 49.46,16.07 58.78,80.9 0,52 -58.78,80.9 -49.46,16.07 -95.11,-30.9 -30.56,-42.07"
+        fill="#e0a13a"
+        stroke="#2f7d78"
+        stroke-width="17"
+        stroke-linejoin="round"
+      />
+    </g>
+
+    <g fill="#463f36">
+      <circle cx="-46" cy="-18" r="16" />
+      <circle cx="46" cy="-18" r="16" />
+    </g>
+    <path
+      d="M -43 30 Q 0 76 43 30"
+      fill="none"
+      stroke="#463f36"
+      stroke-width="15"
+      stroke-linecap="round"
+    />
+    <g fill="#d98c9a" opacity="0.5">
+      <circle cx="-79" cy="20" r="17" />
+      <circle cx="79" cy="20" r="17" />
+    </g>
+  </g>
+
+  <!-- Decoration outside the safe circle: dropped by round masks, kept on square
+       legacy icons. Nothing important lives out here. -->
+  <g fill="#7fa8ce" opacity="0.7">
+    <circle cx="188" cy="236" r="22" />
+    <circle cx="852" cy="770" r="18" />
+  </g>
+  <g fill="#d98c9a" opacity="0.7">
+    <circle cx="166" cy="806" r="17" />
+    <circle cx="846" cy="268" r="14" />
+  </g>
+</svg>
