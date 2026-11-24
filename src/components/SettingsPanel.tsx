@@ -121,7 +121,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
           </Btn>
         </div>
 
-        <div className="toolbar" style={{ justifyContent: 'flex-end', marginTop: 20 }}>
+        <div className="toolbar toolbar--done">
           <Btn variant="primary" onClick={onClose}>
             Done
           </Btn>

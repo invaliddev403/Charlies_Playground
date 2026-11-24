@@ -95,21 +95,40 @@ screenshot: are all five games on the menu and reachable without scrolling, does
 celebrate and keep its star, does a tap on the paper around a coloring page refuse to flood the
 picture, do all the Settings switches stay on screen, and do the device's own speech, vibration,
 keep-awake and file cache really answer. It turns the tablet over twice in the middle of a round
-to prove the turn does not restart it. Anything wrong prints `FAIL` and the script exits
+to prove the turn does not restart it, and it walks **every level of every game**, because the
+tricky round of ten objects is not the easy round of three and the first round dealt is never the
+worst one. Anything wrong prints `FAIL` and the script exits
 non-zero, so it is worth running after any change to the layout or to a native call.
 
-It checks whatever shape the screen is in right now. To try the hardest shape - a phone
-turned sideways, about 330px of height - pretend to be one for a moment:
+It checks whatever shape the screen is in right now, so run it as the layout is standing and
+again as the four shapes below - the same tablet, forced. These are the ones this project is
+checked against; the last two are the interesting ones:
+
+| Shape | Force it with | Viewport the app sees |
+| --- | --- | --- |
+| Tablet sideways | *(this AVD's natural shape)* | 1280×732 |
+| Tablet sideways, a newer WebView | `wm size 2560x1736`, `wm density 320` | 1280×800 |
+| Phone standing up | `wm size 1080x2340`, `wm density 440`, `user_rotation 0` | 393×791 |
+| Phone lying down | the same, with `user_rotation 1` | 851×333 |
 
 ```bash
 adb shell wm size 1080x2340 && adb shell wm density 440
 adb shell settings put system accelerometer_rotation 0
-adb shell settings put system user_rotation 1
+adb shell settings put system user_rotation 1     # 0 = standing up
 npm run android:device-check
-adb shell wm size reset && adb shell wm density reset   # and user_rotation 0
+adb shell wm size reset && adb shell wm density reset
+adb shell settings put system accelerometer_rotation 1
 ```
 
-Only do that on an emulator or a test phone; it changes the device's own screen settings.
+Only do that on an emulator or a test phone; it changes the device's own screen settings. The
+device check leaves auto-rotate back on when it finishes.
+
+Two things to know about screenshots while doing this. `adb exec-out screencap` can hand back a
+*stale* surface after several `wm size` changes - the launcher, or a splash that never goes away
+- while the app underneath is perfectly healthy; the DevTools connection is the thing to believe,
+and restarting the emulator clears it. And the shape the app sees is not always the shape the
+emulator was told to be: a spoofed size applies on the next rotation, so turn it over once and
+read `window.innerWidth` back before trusting a measurement.
 
 ### The icon
 
@@ -192,7 +211,33 @@ keep the reason.
 * `src/styles/global.css` ends with the sideways rules: on short screens sizes follow the
   height rather than the width; sideways the five games sit in one row, the crayons move
   beside the coloring page, and the Settings box uses two columns so no switch is out of
-  sight. `npm run android:device-check` fails if anything ends up below the bottom edge.
+  sight. On a phone lying down the question moves to the left and the answers to the right,
+  which is the only arrangement that keeps three 58px answers and their message on 330px.
+* **Things are sized by how many there are, not only by the screen.** Ten balloons are not
+  the same problem as three, so `CountGame` hands CSS how many tiles fit across and how many
+  rows that makes (`--items-per-row`, `--item-rows`) and `PatternsGame` hands it `--slots`;
+  a tile is then the smallest of what its row allows, what 30% of the screen height allows and
+  a comfortable 92px (84px where the screen is short, because two rows of tiles share it with
+  three answers). The object *inside* a tile is two thirds of the tile, in container query
+  units - so a balloon is a balloon at 92px and at 44px, instead of a speck in a big empty box.
+* Two groups share the line minus the plus sign between them, so "4 + 3" stays one line and
+  both piles use the same tile; and a group is never wider than 320px, because two halves of a
+  wide tablet would push the piles to opposite edges, and "3 + 2" read across a whole screen is
+  not one sum. Sideways the counting question also gets the wider of the two columns: its
+  answers are single digits, its question is up to ten things to tap.
+* On a short screen the *chrome* gives way before the game does: the level buttons are 40px
+  rather than 48, the little "count again" button 52 rather than 64, and inside a game the
+  *"no ads · nothing leaves this device"* line steps aside entirely. It is written for a
+  grown-up, a grown-up reads it on the menu, and those lines were the difference between the
+  last answer being on screen and not.
+* Two screens are allowed to scroll, and only these: the **coloring book**, where a big
+  picture that asks to be scrolled is honest, and **Settings on a phone lying down**, where
+  seven settings with a sentence each cannot be readable and fit at once - the panel scrolls
+  inside itself and the check proves "Done" is reachable. On a phone standing up the menu
+  scrolls too, which is what a phone menu does; a *game* may not.
+* `npm run android:device-check` fails if anything ends up below the bottom edge - and it
+  tries **every level of every game**, because the tricky round of ten is not the easy round
+  of three, and the first round dealt is not the worst one.
 
 **Always in control**
 * Settings: sound, vibration, spoken voice, animations, bigger text, bright colors.

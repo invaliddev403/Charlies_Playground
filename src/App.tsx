@@ -70,7 +70,9 @@ function Playroom() {
       <main className="app__body">
         {game ? <GameScreen id={game.id} /> : <Home onOpen={navigate} />}
       </main>
-      <footer className="footer">Made for little learners · no ads · nothing leaves this device</footer>
+      <footer className={game ? 'footer footer--quiet' : 'footer'}>
+        Made for little learners · no ads · nothing leaves this device
+      </footer>
     </div>
   )
 }

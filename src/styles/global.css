@@ -430,6 +430,14 @@ button {
   gap: 10px;
 }
 
+/* The "Done" at the bottom of Settings: one obvious end to the panel, with room
+ * above it so it does not crowd the last switch. Short screens take that room
+ * back, so it lives in CSS rather than an inline style that nothing could beat. */
+.toolbar--done {
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+
 .level-picker {
   display: inline-flex;
   gap: 6px;
@@ -456,24 +464,54 @@ button {
 
 /* ---------- counting ---------- */
 
-/* Objects are centered in rows instead of a sparse grid, so a group of two does
+/* Objects are centred in rows instead of a sparse grid, so a group of two does
  * not look lost and a group of ten still fits without scrolling. */
 .count-stage {
+  --count-gap: 10px;
+
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   align-content: center;
-  gap: 10px;
-  width: min(100%, 520px);
+  gap: var(--count-gap);
+
+  /* The stage, not the tile, is the container: an element cannot measure itself,
+   * and asking a tile for containment makes its own width collapse to nothing -
+   * a very confusing way to count. That also means the stage has to state its
+   * width to the flex line rather than let it come from its contents, which is
+   * what `flex: 0 0 ...` does here. */
+  flex: 0 0 min(100%, 520px);
+  container-type: inline-size;
 }
 
+/* The tiles are squares and they share the row, so the count decides how big
+ * they may be: the game says how many fit across (`--items-per-row`) and how many
+ * rows that makes (`--item-rows`), and a tile takes the smaller of what the width
+ * allows, what a third of the screen height allows and a comfortable 92px. Ten
+ * apples on a phone standing up are then six centimetres of tap each and still
+ * two rows on one screen - which matters, because a counting game whose last row
+ * has slid below the bottom edge cannot be counted. */
 .count-item {
-  width: clamp(62px, 17vw, 92px);
-  height: clamp(62px, 17vw, 92px);
+  --tile: min(
+    var(--tile-cap, 92px),
+    calc((100cqi - 1px - (var(--items-per-row, 5) - 1) * var(--count-gap)) / var(--items-per-row, 5)),
+    calc((30dvh - (var(--item-rows, 1) - 1) * var(--count-gap)) / var(--item-rows, 1))
+  );
+
+  width: var(--tile);
+  aspect-ratio: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: clamp(1.9rem, 7vw, 2.9rem);
+
+  /* The thing inside is sized by the tile it sits in, never by the screen: a
+   * balloon that is two thirds of its square looks the same at 92px as at 44px.
+   * Sized from the viewport instead, ten balloons on a phone lying down became
+   * ten specks in ten big empty boxes. The `clamp` line is the fallback for a
+   * browser without container query units; `cqi` is a share of the stage. */
+  font-size: clamp(1.3rem, 6vw, 2.9rem);
+  font-size: calc(var(--tile) * 0.64);
+  line-height: 1;
   border-radius: 16px;
   border: 3px solid transparent;
   background: var(--surface-2);
@@ -500,15 +538,49 @@ button {
 /* ---------- patterns ---------- */
 
 .pattern-row {
+  --slot-gap: 12px;
+
+  /* The row has to state a width instead of shrinking to its contents, because
+   * the counting tiles inside it are sized from the row (`cqi`) - and a row that
+   * sizes itself by contents holding containers that size themselves by the row
+   * is a circle, which browsers resolve as zero. Centred contents, so a short
+   * row of three tiles still sits in the middle. */
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: var(--slot-gap);
   flex-wrap: wrap;
 }
 
+/* The counting game's two groups sit side by side with the plus between them,
+ * lined up along their tops so a pile of four next to a pile of two reads as
+ * four-and-two, not as a mess. When there are two of them each takes half the
+ * line: asking for `min(100%, 520px)` each would mean two groups that cannot
+ * share a row, and a row that wraps is 90px a sideways screen does not have.
+ * The 320px ceiling is what keeps them *together*: two halves of a wide tablet
+ * would otherwise push the piles to opposite edges, and "3 + 2" read across an
+ * entire screen is not one sum. One group takes the whole line instead, so its
+ * tiles stay big. */
+.count-groups {
+  align-items: flex-start;
+}
+
+.count-groups--two .count-stage {
+  flex-basis: min(320px, calc((100% - 76px) / 2));
+}
+
+/* Slots share the row, and the game says how many there are (`--slots`), so a
+ * six-step pattern is six equal slots on one line instead of five and a half -
+ * which on a sideways phone is the difference between seeing the pattern and
+ * seeing the top of it. The height term is the same guard for the other
+ * direction: on a screen 330px tall a slot of 96 is a pattern nobody finishes. */
 .pattern-slot {
-  width: clamp(58px, 15vw, 96px);
+  width: min(
+    96px,
+    calc((100% - 1px - (var(--slots, 6) - 1) * var(--slot-gap)) / var(--slots, 6)),
+    22dvh
+  );
   aspect-ratio: 1;
   display: flex;
   align-items: center;
@@ -516,6 +588,11 @@ button {
   border-radius: 18px;
   background: var(--surface-2);
   border: 3px solid var(--line);
+}
+
+.pattern-slot svg {
+  width: min(64px, 68%);
+  height: min(64px, 68%);
 }
 
 .pattern-slot--question {
@@ -810,6 +887,16 @@ button {
   font-size: 0.98rem;
 }
 
+/* "No ads · nothing leaves this device" is written for a grown-up, and a grown-up
+ * reads it on the menu. Inside a game on a phone there is no spare line: the
+ * sentence steps aside so the answers stay where a child can reach them, and it
+ * is back on every bigger screen. */
+@media (max-width: 720px) {
+  .footer--quiet {
+    display: none;
+  }
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -863,8 +950,14 @@ button {
  * has to see the whole question and all three answers at once, with nothing to
  * scroll to find. So on short screens sizes follow the height instead of the
  * width, and nothing moves to a different place - only how much room it takes.
- * Button heights stay at 64px: aiming stays easy even when the room is small. */
-@media (max-height: 680px) {
+ *
+ * It starts at 820px because that is what "short" means in practice: 732px is
+ * this tablet sideways, 791px a phone standing up, 800px the same tablet on a
+ * WebView that lets the app draw behind the status bar. None of those were
+ * compacted before, and the games needed about 100px more than they had - which
+ * is to say they scrolled, and a scroll means a third answer nobody thinks to
+ * look for. */
+@media (max-height: 820px) {
   .topbar {
     gap: 8px;
     padding-top: calc(8px + var(--sa-top));
@@ -873,7 +966,63 @@ button {
 
   .app__body {
     padding-top: 4px;
-    padding-bottom: 24px;
+    padding-bottom: 16px;
+  }
+
+  /* The grown-up reassurance line is worth reading once, not worth a third of
+   * the question. It stays, as one quiet line, and the space goes to the game -
+   * one tight line, because on this tablet sideways exactly that much was left. */
+  .footer {
+    padding: 4px 16px 6px;
+    font-size: 0.9rem;
+    line-height: 1.25;
+  }
+
+  .game__stage {
+    padding: 14px;
+    gap: 12px;
+  }
+
+  /* What a game spends its height on, least-needed first. The level buttons are
+   * tapped once per round and 40px is still an easy hit; the little "count
+   * again" / "say the pattern" button is the same; the grown-up reassurance line
+   * is read once, on the menu, and never during a round. Every pixel saved here
+   * is a bigger balloon or a "try again" that stays on screen, and on this
+   * tablet sideways the counting game of ten needed all of it. */
+  .level-picker__btn {
+    min-height: 40px;
+    padding: 4px 16px;
+  }
+
+  .game__stage > .toolbar .btn {
+    min-height: 52px;
+  }
+
+  .footer--quiet {
+    display: none;
+  }
+
+  /* Ten objects in two rows is the tallest question in the playroom. Here a tile
+   * caps at 84px - still a generous tap - because two rows have to share a short
+   * screen with the three answers. The full 92px is for taller screens. */
+  .count-item {
+    --tile-cap: 84px;
+  }
+
+  .prompt-display {
+    min-height: 96px;
+    padding: 10px 20px;
+    gap: 14px;
+  }
+
+  .feedback {
+    min-height: 34px;
+    font-size: 1.2rem;
+  }
+
+  .swatch--prompt {
+    width: 104px;
+    height: 104px;
   }
 
   .hero {
@@ -916,7 +1065,7 @@ button {
   }
 
   .choice {
-    min-height: clamp(104px, 26vh, 140px);
+    min-height: clamp(104px, 25vh, 118px);
     padding: 10px;
   }
 
@@ -929,13 +1078,7 @@ button {
   }
 
   .count-stage {
-    gap: 8px;
-  }
-
-  .count-item {
-    width: clamp(46px, 13vh, 76px);
-    height: clamp(46px, 13vh, 76px);
-    font-size: clamp(1.4rem, 5vh, 2.4rem);
+    --count-gap: 8px;
   }
 
   .palette {
@@ -1194,26 +1337,21 @@ button {
   }
 
   .count-stage {
-    gap: 6px;
+    --count-gap: 6px;
   }
 
-  .count-item {
-    width: 44px;
-    height: 44px;
-    font-size: 1.3rem;
-    border-radius: 10px;
-  }
+  /* No font-size here on purpose: the object inside a counting tile is sized by
+   * the tile (`cqi`), so it shrinks with the tiles instead of being set twice. */
 
   .count-total {
     font-size: 1.1rem;
   }
 
   .pattern-row {
-    gap: 6px;
+    --slot-gap: 6px;
   }
 
   .pattern-slot {
-    width: 44px;
     border-radius: 10px;
   }
 
@@ -1397,6 +1535,55 @@ button {
     font-size: 1rem;
   }
 
+  /* Answer cards: the brief says "at least 150px", which is right on a tablet and
+   * impossible on a phone standing up - three of those, plus the question and the
+   * message, is more than 791px. 88px is still far bigger than a fingertip and it
+   * keeps all three answers, and the message under them, on one screen even when
+   * the question needs two lines. Reaching an answer beats admiring it. */
+  .choice {
+    min-height: 88px;
+    padding: 8px;
+  }
+
+  /* The counting game's "two groups" are side by side on a wide screen, which is
+   * how a child reads 4 + 3. A phone standing up is too narrow for that: each
+   * group would get two columns of tiny tiles. Under each other, the groups stay
+   * a row of four or five at a size a small finger can tap, and the plus sign
+   * still sits between them. */
+  .count-groups {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* Each group gets the full width to lay its tiles out in, so five of them are
+   * 61px each and not 43. `flex: 0 0 auto` undoes the row-based basis above,
+   * which in a column would otherwise be applied to the group's *height*. */
+  .count-groups .count-stage {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+
+  .choice__emoji,
+  .choice__glyph {
+    font-size: clamp(1.8rem, 8vh, 2.6rem);
+  }
+
+  .prompt-display {
+    min-height: 76px;
+    padding: 8px 14px;
+    gap: 10px;
+  }
+
+  .game__stage {
+    padding: 8px;
+    gap: 8px;
+  }
+
+  .level-picker__btn {
+    min-height: 36px;
+    padding: 4px 14px;
+  }
+
   /* Measured at this width: the top bar, the words, three rows of crayons, the
    * message and the buttons - and the gaps between them - take 572px, so this
    * leaves the rest for the picture. Tight, and on purpose: a picture small
@@ -1430,6 +1617,14 @@ button {
     gap: 6px 20px;
   }
 
+  /* Counting wants width more than the answers do: its answers are one digit
+   * each, while its question is up to ten objects to tap. So the picture gets
+   * the bigger share of the line here - which is what keeps two groups of four
+   * on tiles a fingertip can actually hit (44px, not 34px). */
+  .game__stage:has(.count-groups) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+
   .game__stage > .instruction__row {
     grid-area: 1 / 1;
   }
@@ -1452,11 +1647,6 @@ button {
     gap: 6px;
   }
 
-  .game__stage > .feedback {
-    grid-area: 4 / 2;
-    text-align: left;
-  }
-
   .choice {
     flex: 0 0 auto;
     width: 100%;
@@ -1466,8 +1656,125 @@ button {
     gap: 10px;
   }
 
+  /* The message goes under the question rather than under the answers: the
+   * answers already fill their column from top to bottom, and a "try again" that
+   * starts below the bottom edge is a message nobody sees. Left column, under the
+   * question, always on screen. */
+  .game__stage > .feedback {
+    grid-area: 4 / 1;
+    text-align: center;
+  }
+
+  /* A pattern answer shows a shape instead of a word, and `.choice--pattern` asks
+   * for 120px of it - three of those is a screen taller than a phone lying down.
+   * Same shape, same order, smaller drawing. */
+  .choice--pattern {
+    min-height: 64px;
+  }
+
+  .choice--pattern svg {
+    width: 40px;
+    height: 40px;
+  }
+
   .swatch {
     width: 56px;
     height: 36px;
+  }
+}
+
+/* ---------- a phone on its side, barely tall enough ---------- */
+
+/* About 330px of height is the floor anything has to work at. The question, the
+ * three answers and the "try again" message stay; everything else gives up its
+ * room, including the grown-up reassurance line at the bottom, because on this
+ * shape it is either that or a scroll - and a scroll is exactly what all of this
+ * exists to avoid. The reassurance is still there on every other shape. */
+@media (max-height: 420px) {
+  .footer {
+    display: none;
+  }
+
+  .topbar {
+    padding-top: calc(2px + var(--sa-top));
+    padding-bottom: 0;
+  }
+
+  .app__body {
+    padding-bottom: 0;
+  }
+
+  .game {
+    gap: 2px;
+  }
+
+  /* Two pixels of card edge, because at 330px tall that is what the last answer
+   * and the "try again" line come down to. The card's 3px border still reads as
+   * an edge, and a picture frame is not worth a scroll. */
+  .game__stage {
+    padding: 2px 8px;
+    gap: 4px;
+  }
+
+  .instruction__row {
+    gap: 4px;
+  }
+
+  .instruction {
+    font-size: 1rem;
+  }
+
+  .feedback {
+    min-height: 18px;
+    font-size: 0.95rem;
+    line-height: 1.3;
+  }
+
+  .level-picker {
+    padding: 2px;
+  }
+
+  .level-picker__btn {
+    min-height: 28px;
+    padding: 2px 10px;
+    font-size: 0.9rem;
+  }
+
+  /* Settings is the one screen allowed to scroll at this height. Seven settings,
+   * each with a sentence explaining what it does, is more than 300px in any
+   * arrangement that stays readable - and a grown-up reading a switch's help
+   * text matters more than the panel being one screen. So the help stays, in
+   * smaller words, and the panel scrolls inside itself, which the device check
+   * confirms reaches "Done". */
+  .modal__panel {
+    padding: 12px;
+  }
+
+  .modal__hint {
+    display: none;
+  }
+
+  .toolbar--done {
+    margin-top: 8px;
+  }
+
+  .setting-row {
+    padding: 5px 0;
+    gap: 8px;
+  }
+
+  .setting-row__name {
+    font-size: 0.95rem;
+  }
+
+  .setting-row__help {
+    font-size: 0.8rem;
+    line-height: 1.35;
+  }
+
+  .toggle {
+    min-height: 40px;
+    padding: 4px 10px;
+    font-size: 0.9rem;
   }
 }

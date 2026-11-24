@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { Btn, Choice, Feedback, Instruction, LevelPicker } from '../components/ui'
 import { Celebration } from '../components/Celebration'
 import { useAnswer } from '../lib/useAnswer'
@@ -127,9 +128,24 @@ export function CountGame() {
   const first = round.split === null ? round.total : round.split
   const second = round.split === null ? 0 : round.total - round.split
 
+  /**
+   * How many tiles fit across, handed to CSS so the tiles can size themselves
+   * (see `.count-item`). Up to six they stay on one row; past that two rows of
+   * five beat one row of ten, which on a phone means tiles too small for a six
+   * year old to aim at. Both groups are sized by the bigger of the two, because
+   * comparing two piles is the whole point of the tricky level and it only reads
+   * as a comparison when the objects are the same size.
+   */
+  const biggestGroup = Math.max(first, second)
+  const tilesAcross = biggestGroup <= 6 ? biggestGroup : Math.ceil(biggestGroup / 2)
+  const tiles = {
+    '--items-per-row': String(tilesAcross),
+    '--item-rows': String(Math.ceil(biggestGroup / tilesAcross)),
+  } as CSSProperties
+
   function renderItemGroup(startIndex: number, count: number, key: string) {
     return (
-      <div className="count-stage" key={key} aria-hidden="true">
+      <div className="count-stage" key={key} aria-hidden="true" style={tiles}>
         {Array.from({ length: count }, (_, i) => {
           const index = startIndex + i
           const isDone = tapped[index] !== null && tapped[index] !== undefined
@@ -178,7 +194,7 @@ export function CountGame() {
           }
         />
 
-        <div className="pattern-row" style={{ alignItems: 'flex-start' }}>
+        <div className={`pattern-row count-groups${round.split === null ? '' : ' count-groups--two'}`}>
           {renderItemGroup(0, first, 'group-a')}
           {round.split !== null && <span className="add-plus">+</span>}
           {round.split !== null && renderItemGroup(first, second, 'group-b')}

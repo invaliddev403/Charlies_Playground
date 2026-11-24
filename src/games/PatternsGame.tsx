@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { Btn, Choice, Feedback, Instruction, LevelPicker } from '../components/ui'
 import { Celebration } from '../components/Celebration'
 import { SHAPE_NAMES, ShapeGlyph } from '../components/ShapeGlyph'
@@ -97,7 +98,8 @@ export function PatternsGame() {
       <div className="card game__stage">
         <Instruction text="What comes next?" say={spokenRhythm} />
 
-        <div className="pattern-row">
+        {/* `--slots` tells the row how many there are so they can share it evenly. */}
+        <div className="pattern-row" style={{ '--slots': String(round.shown.length + 1) } as CSSProperties}>
           {round.shown.map((token, index) => (
             <button
               key={`${tokenKey(token)}-${index}`}

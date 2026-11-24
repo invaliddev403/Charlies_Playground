@@ -181,9 +181,13 @@ function openGame(text) {
  * The rule that matters most on a short or sideways screen: the question and
  * every answer must be visible at the same time. A child who has to scroll to
  * find the third answer, or whose answer slid off the bottom, stops playing.
+ *
+ * `mayScroll` is for the coloring book, the one screen where a big picture that
+ * asks to be scrolled is honest. Everything else has to fit outright.
  */
-async function fitsOnScreen(label) {
-  const out = await evaluate(`(() => {
+async function fitsOnScreen(label, { mayScroll = false } = {}) {
+  // One read, so the three things said about this screen describe the same frame.
+  const seen = await evaluate(`(() => {
     const problems = []
     for (const sel of ['.instruction', '.choice', '.count-item', '.coloring__canvas-wrap', '.toolbar .btn', '.level-picker']) {
       for (const el of document.querySelectorAll(sel)) {
@@ -192,14 +196,43 @@ async function fitsOnScreen(label) {
         if (r.top < -1 || r.bottom > innerHeight + 1 || r.left < -1 || r.right > innerWidth + 1) {
           problems.push(sel + ' at y ' + Math.round(r.top) + '-' + Math.round(r.bottom) + ' (screen ' + innerHeight + ')')
         }
-        if (problems.length > 2) return problems
+        if (problems.length > 2) break
       }
     }
-    return problems
+    return {
+      problems,
+      overflow: Math.max(document.documentElement.scrollHeight, document.body.scrollHeight) - innerHeight,
+      shape: innerWidth + 'x' + innerHeight,
+    }
   })()`)
-  if (out.length === 0) ok(`${label}: question and all answers fit on screen`)
-  else bad(`${label}: something is off screen`, out.join('; '))
+  if (seen.problems.length === 0) ok(`${label}: question and all answers fit on screen`, seen.shape)
+  else bad(`${label}: something is off screen`, `${seen.shape}: ${seen.problems.join('; ')}`)
+
+  if (mayScroll) return
+  if (seen.overflow > 2) {
+    bad(`${label}: the page has to be scrolled`, `${seen.overflow}px below the bottom at ${seen.shape}`)
+  } else {
+    ok(`${label}: nothing to scroll for`, seen.shape)
+  }
+
   await canBeHeardAgain(label)
+}
+
+/**
+ * The hardest round is never the first one. Easy counts five balloons, tricky
+ * counts ten, and a layout that fit the five can hang the last row of the ten
+ * below the bottom edge. So every level of every game is measured, not just
+ * whichever round happened to be dealt. (This is what found the counting tiles
+ * and the pattern slots being sized by the screen instead of by how many things
+ * there are to see.)
+ */
+async function everyLevelFits(label) {
+  const levels = await evaluate(`[...document.querySelectorAll('.level-picker__btn')].map((b) => b.textContent?.trim() ?? '')`)
+  if (levels.length === 0) return bad(`${label}: no levels to try`)
+  for (const [index, name] of levels.entries()) {
+    await interact(`document.querySelectorAll('.level-picker__btn')[${index}].click()`, `1`, 500)
+    await fitsOnScreen(`${label} - ${name.toLowerCase()}`)
+  }
 }
 
 /**
@@ -282,7 +315,24 @@ const home = await evaluate(`({
 if (home.cards.length === 5) ok('five game cards', home.cards.join(' | '))
 else bad('unexpected number of game cards', `${home.cards.length}`)
 if (/star|⭐/i.test(home.stars) || home.stars.length > 0) ok('top bar rendered', home.stars.replace(/\s+/g, ' ').slice(0, 40))
-if (env.orientation === 'landscape') await nothingBelowTheFold('the menu', '.game-card')
+/**
+ * A one-screen menu is the plan whenever there is room for one. On a phone
+ * standing up, five cards is more than the screen, and a menu you scroll is
+ * normal phone behaviour - unlike a game, where a third answer that needs a
+ * flick is a child who stops playing. So from tablet widths up: no card below
+ * the edge, and nothing to scroll.
+ */
+const menuWidth = await evaluate('innerWidth')
+if (menuWidth >= 700) {
+  await nothingBelowTheFold('the menu', '.game-card')
+  const menuScroll = await evaluate(
+    `Math.max(document.documentElement.scrollHeight, document.body.scrollHeight) - innerHeight`,
+  )
+  if (menuScroll > 2) bad('the menu: the page has to be scrolled', `${menuScroll}px below the bottom`)
+  else ok('the menu: nothing to scroll for')
+} else {
+  ok('the menu at phone width', 'five cards listed, scrolling allowed here')
+}
 
 step('counting game')
 const counting = await interact(
@@ -300,6 +350,8 @@ if (counting.stage > 0) ok('objects rendered', `${counting.stage} to count`)
 else bad('no objects on the counting stage')
 if (counting.choices.length === 3) ok('exactly three answers', counting.choices.join(' / '))
 else bad('answer count wrong', `${counting.choices.length}`)
+
+await everyLevelFits('counting game')
 
 const tapped = await interact(
   `[...document.querySelectorAll('.count-item')].forEach((el) => el.click());`,
@@ -350,6 +402,8 @@ async function shapeAt(rotation) {
   }
   return { ...last, rotation }
 }
+/** Which rotation the sideways shape lives at, for the checks that want it. */
+let sidewaysRotation = null
 const start = await evaluate(shapeNow)
 const first = await shapeAt('0')
 const second = await shapeAt('1')
@@ -357,6 +411,7 @@ if (first.shape === second.shape) {
   bad('this screen cannot be turned', `both rotations gave ${first.shape}`)
 } else {
   const wanted = first.shape === start.shape ? [second, first] : [first, second]
+  sidewaysRotation = wanted.find((s) => s.shape === 'landscape')?.rotation ?? null
   ok('both shapes available', `${wanted[0].shape} then ${wanted[1].shape}`)
   for (const target of wanted) {
     const after = await shapeAt(target.rotation)
@@ -370,6 +425,13 @@ if (first.shape === second.shape) {
 sh(['shell', 'settings', 'put', 'system', 'accelerometer_rotation', '1'])
 
 const starsBefore = await evaluate(`localStorage.getItem('charlies-playroom.stars.v1') ?? ''`)
+/**
+ * The quiet celebration lasts 1.3s and then the screen is still again, which is
+ * the point of it - so this has to look while it is up. Asking 1.1s after the
+ * tap used to pass and then did not, with the star already saved and the
+ * "well done" already spoken: the app was right and the check was late. Look at
+ * 400ms, when the click has been processed and the stars are on their way up.
+ */
 const answered = await interact(
   `const n = document.querySelectorAll('.count-item').length
    const btn = [...document.querySelectorAll('.choice')].find((b) => b.textContent?.trim() === String(n))
@@ -380,7 +442,7 @@ const answered = await interact(
     feedback: document.querySelector('.feedback')?.textContent?.trim() ?? '',
     stars: localStorage.getItem('charlies-playroom.stars.v1') ?? '',
   })`,
-  1100,
+  400,
 )
 if (answered.celebrated) ok('a right answer is celebrated', answered.feedback)
 else bad('no celebration after the right answer', answered.feedback)
@@ -398,13 +460,14 @@ else bad('Home button did not return to the menu', `${backToMenu.hash} / ${backT
 step('the other three games')
 /**
  * Every game gets the same look, so every game gets the same test: the question
- * and all three answers have to be visible together, on this screen, right now.
+ * and all three answers have to be visible together, on this screen, right now,
+ * at every level.
  */
 for (const game of ['Letters & Words', 'What Comes Next?', 'Colors']) {
   await goHome()
   const opened = await interact(openGame(game), `location.hash`, 700)
   ok(`opening ${game}`, opened)
-  await fitsOnScreen(game)
+  await everyLevelFits(game)
 }
 
 step('coloring book')
@@ -495,9 +558,21 @@ if (filled.colored < 70) ok('fills stay inside their shapes', `${filled.colored}
 else bad('a fill covered almost the whole page', `${filled.colored}%`)
 if (filled.undoEnabled) ok('undo became available after filling')
 else bad('undo still disabled after filling')
-await fitsOnScreen('coloring book')
+await fitsOnScreen('coloring book', { mayScroll: true })
 
 step('settings')
+/**
+ * Settings is judged sideways, because that is the shape where a switch below
+ * the edge is a switch nobody finds, and because the turning test above finishes
+ * with auto-rotate back on - so the screen drifts wherever it likes and the shape
+ * being measured has to be read back rather than assumed.
+ */
+if (sidewaysRotation !== null) {
+  sh(['shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0'])
+  await settle(500)
+  await shapeAt(sidewaysRotation)
+}
+const settingsShape = await evaluate(`({ w: innerWidth, h: innerHeight })`)
 const settings = await interact(
   click('button[aria-label*="ettings"], button[title*="ettings"]'),
   `[...document.querySelectorAll('.setting-row')].map((r) => r.textContent?.match(/^[A-Za-z][^0-9?]*/)?.[0]?.trim()).filter(Boolean)`,
@@ -539,13 +614,38 @@ else {
  * A grown-up should see every switch at once. Sideways there is room beside the
  * words for the rows to sit in two columns, so a panel that still scrolls here
  * means one setting is out of sight - and one a child may never have explained.
+ *
+ * Except on a phone on its side, about 330px tall: seven settings with a sentence
+ * each cannot be readable and fit in one screen at once, so the panel scrolls and
+ * this check settles for what still matters there - the last control is reachable,
+ * which `lastVisible` above already proved.
  */
-if (env.orientation === 'landscape' && reach.scrollable > 0) {
+const sidewaysSettings = settingsShape.w > settingsShape.h
+if (sidewaysSettings && settingsShape.h >= 460 && reach.scrollable > 0) {
   bad('Settings needs scrolling sideways', `${reach.scrollable}px of it is below the edge`)
+} else if (sidewaysSettings && reach.scrollable > 0) {
+  ok(`Settings scrolls at ${settingsShape.w}x${settingsShape.h}`, `to a reachable "${reach.last}"`)
+} else if (sidewaysSettings) {
+  ok(`Settings fits sideways at ${settingsShape.w}x${settingsShape.h}`)
 }
 
-// Close the way the app intends, rather than clicking something by accident.
-await interact(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`, `1`, 300)
+/**
+ * Closing is part of the panel being usable, so it is tested the way a grown-up
+ * closes it - tap Done - rather than by pressing a key the child will never
+ * reach. (Escape does work too: `SettingsPanel` puts its own listener on
+ * `window`, so a synthetic key event reaches it. That path is left for the
+ * keyboard user who would notice if it broke.)
+ */
+const closed = await interact(
+  `const done = [...document.querySelectorAll('.modal .btn')].find((b) => /Done/.test(b.textContent ?? ''));
+   if (!done) throw new Error('Settings has no Done button');
+   done.click();`,
+  `document.querySelector('.modal') === null`,
+  400,
+)
+if (closed) ok('Done closes Settings')
+else bad('Settings did not close when Done was tapped')
+sh(['shell', 'settings', 'put', 'system', 'accelerometer_rotation', '1'])
 
 step('native round trips')
 /**
