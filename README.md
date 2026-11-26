@@ -25,6 +25,7 @@ npm run preview     # serve the production build locally
 npm run typecheck   # tsc only
 npm run check       # logic smoke tests (no browser needed)
 
+npm run android:play # one line from a cold PC to the playroom on the emulator
 npm run android:apk # build an installable debug APK (see "On Android")
 npm run android:run # build, then install and launch on a connected device
 ```
@@ -61,6 +62,38 @@ That runs `tsc`, `vite build`, `cap sync android` and `gradlew assembleDebug`. T
 is `android/app/build/outputs/apk/debug/app-debug.apk` - copy it to the phone and open it
 (you will have to allow "install unknown apps" once). With a device plugged in and USB
 debugging on, `npm run android:run` installs and launches it directly.
+
+### One line from a cold computer to the playroom
+
+```bash
+npm run android:play
+```
+
+It does the four things by hand that `cap run android` tries to do in one go, and says what it
+found at each one: starts the emulator if nothing is attached (and waits for Android to finish
+booting), builds only when something actually changed, installs only when that exact APK is not
+already on the device, then opens the app and checks it really came to the front. Add `--fresh`
+to build regardless, or `--no-build` to use the APK that is there.
+
+```bash
+npm run android:play -- --fresh
+npm run android:play -- --no-build
+```
+
+Unlike `android:run` it needs no environment variables: it looks for the SDK where Android
+Studio usually puts it and for Java inside Android Studio. Two things it is deliberately careful
+about, because both cost an hour once:
+
+* **What counts as "changed".** `cap sync` rewrites `android/app/src/main/assets` and
+  `res/xml/config.xml`, so watching those would make every run look stale. They are excluded by
+  name in `scripts/play.mjs`, along with anything else the tools generate.
+* **What is on the device.** A restart can come back from a snapshot without the app installed,
+  and the device's clock is not the computer's. So it asks the package manager whether
+  `com.playroom.charlie` exists at all, and remembers the size and timestamp of the APK it put
+  there rather than comparing dates across the two machines.
+
+It prefers the `Medium_Tablet` image (the one all the layout checks were made against); set
+`ANDROID_PLAY_AVD` to point it somewhere else, or plug in a phone and it will use that.
 
 Requirements, all already present on the machine this was built on:
 

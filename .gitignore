@@ -6,3 +6,6 @@ dist-ssr
 *.log
 .vite
 *.apk
+# What `npm run android:play` remembers between runs (which build is on which
+# device), so it must not count as a source file itself.
+/android/.play-state.json
