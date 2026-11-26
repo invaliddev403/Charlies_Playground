@@ -526,6 +526,17 @@ else bad('no coloring pages listed')
 const pageNames = await evaluate(`[...document.querySelectorAll('.page-grid')].at(-1)
   ? [...[...document.querySelectorAll('.page-grid')].at(-1).querySelectorAll('.page-tile')].map((tile) => tile.textContent?.trim())
   : []`)
+const fillProbes = {
+  Rocket: [[0.35, 0.62], [0.5, 0.5]],
+  Fish: [[0.5, 0.25], [0.475, 0.475]],
+  Butterfly: [[0.1875, 0.35], [0.5, 0.46]],
+  Kitty: [[0.5, 0.82], [0.5, 0.4]],
+  House: [[0.7, 0.2], [0.5, 0.25], [0.87, 0.55]],
+  'Ice cream': [[0.35, 0.45]],
+  Turtle: [[0.5, 0.4], [0.86, 0.6], [0.17, 0.75]],
+  'Star friend': [[0.5, 0.4]],
+  Flower: [[0.5, 0.15], [0.5, 0.35], [0.35, 0.6], [0.5, 0.85]],
+}
 for (const [index, name] of pageNames.entries()) {
   const rendered = await interact(
     `const grids = document.querySelectorAll('.page-grid')
@@ -543,6 +554,36 @@ for (const [index, name] of pageNames.entries()) {
   if (rendered.ink > 5000 && rendered.width === 900 && rendered.height === 900) {
     ok(`line art rendered: ${name}`, `${rendered.ink} ink pixels`)
   } else bad(`line art missing or blank: ${name}`, JSON.stringify(rendered))
+
+  const fills = await interact(
+    `const wrap = document.querySelector('.coloring__canvas-wrap')
+     const rect = wrap.getBoundingClientRect()
+     const canvas = [...wrap.querySelectorAll('canvas')].find((item) => !item.classList.contains('coloring__ink') && !item.classList.contains('coloring__stroke'))
+     const context = canvas.getContext('2d')
+     const painted = () => {
+       const data = context.getImageData(0, 0, canvas.width, canvas.height).data
+       let count = 0
+       for (let p = 0; p < data.length; p += 4) {
+         if (data[p + 3] > 0 && (data[p] < 240 || data[p + 1] < 240 || data[p + 2] < 240)) count++
+       }
+       return count
+     }
+     const steps = []
+     for (const [fx, fy] of ${JSON.stringify(fillProbes[name] ?? [[0.5, 0.5]])}) {
+       const before = painted()
+       wrap.dispatchEvent(new PointerEvent('pointerdown', {
+         clientX: rect.left + rect.width * fx, clientY: rect.top + rect.height * fy,
+         bubbles: true, cancelable: true,
+       }))
+       steps.push({ before, after: painted(), note: document.querySelector('.feedback')?.textContent?.trim() ?? '' })
+     }
+     window.__fillProbeSteps = steps`,
+    `({ steps: window.__fillProbeSteps })`,
+    100,
+  )
+  if (fills?.steps?.length && fills.steps.every((step) => step.after > step.before && (!step.note || step.note === 'No message'))) {
+    ok(`bucket fills stay sealed: ${name}`, fills.steps.map((step) => `+${step.after - step.before}`).join(', '))
+  } else bad(`bucket fill leaked or found a gap: ${name}`, JSON.stringify(fills))
   await interact(
     `document.querySelector('button[aria-label="Other pictures"]')?.click()`,
     `document.querySelectorAll('.page-tile').length`,

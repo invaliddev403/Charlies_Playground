@@ -20,7 +20,7 @@ function frame(inner: string): string {
 }
 
 function occlusionMask(id: string, foreground: string): string {
-  return `<mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="400" height="400"><rect width="400" height="400" fill="#fff" stroke="none"/><g fill="#000" stroke="#000" stroke-width="12">${foreground}</g></mask>`
+  return `<mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="400" height="400"><rect width="400" height="400" fill="#fff" stroke="none"/><g fill="#000" stroke="#000" stroke-width="7">${foreground}</g></mask>`
 }
 
 export const BUILT_IN_PAGES: BuiltInPage[] = [
