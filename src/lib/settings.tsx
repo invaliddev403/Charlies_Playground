@@ -26,8 +26,8 @@ export interface Settings {
 
 /**
  * A device that is already in dark mode is a grown-up who has asked for a dim
- * phone, so the very first playroom agrees with it. Once the switch in Settings
- * has been touched the choice is theirs and the device is not consulted again: a
+ * phone, so the very first playroom agrees with it. Once a light/dark choice
+ * has been made it is remembered and the device is not consulted again: a
  * playroom that changes by itself at sunset is a surprise nobody asked for.
  */
 function devicePrefersDark(): boolean {

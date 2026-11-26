@@ -190,10 +190,19 @@ anything outside the middle 66% is cut off.
 | 🔤 **Letters & Words**| Sees a letter, picks the picture that starts with it (or the reverse) | Letter names, upper + lower case, beginning sounds |
 | 🔺 **What Comes Next?**| Reads a shape/color pattern and fills the last slot | Pattern rules, shape names, color names        |
 | 🎨 **Colors**        | Finds a color, names one, then mixes two            | Color names, word reading, paint mixing        |
-| 🖍️ **Coloring Book**   | Taps a shape and it fills with the chosen color     | Fine motor practice, choice making, quiet play  |
+| 🖍️ **Coloring Book**   | Fills shapes or draws with textured coloring tools | Fine motor practice, choice making, quiet play  |
 
 Each game has three named levels - **Easy / Middle / Tricky** - and each round is
 independent, so a child can stop at any moment without "losing".
+
+The coloring book keeps its one-tap **Fill** tool and adds **Pencil**, **Crayon**,
+**Marker**, and **Airbrush** drawing. Strokes stay under the printed outlines and use
+the same 24-step Undo history as fills. Zoom runs from 100% to 400%; the explicit
+**Color / Move** switch keeps drawing and panning separate. **More colors** opens a
+saturation/brightness board, hue slider, live preview, and hex input, then adds the
+custom color to the palette. Nine hand-drawn SVG scenes include friendly characters, scenery,
+and decorative details; every fillable shape is closed, foreground objects hide rear outlines,
+and all artwork works offline.
 
 ---
 
@@ -203,7 +212,7 @@ These choices matter for a 6-7 year old with autism. If you change something, tr
 keep the reason.
 
 **Predictable and the same everywhere**
-* The Home button, sound button and settings are in the identical place on every screen.
+* The Home, sound, light/dark and settings buttons are in the identical place on every screen.
 * Every game uses the same layout, the same answer behaviour and the same words.
 * The answer never moves, shrinks or disappears after being chosen.
 
@@ -233,10 +242,12 @@ keep the reason.
   appearing broken.
 
 **Low visual arousal by default**
-* Calm colors: warm paper background, muted teal/sun/berry accents, no saturated flashes.
+* Calm colors: soft paper background, muted accents, no saturated flashes.
+* Custom SVG game artwork stays consistent across devices; no remote fonts or images are loaded.
 * A **Colors** choice in Settings (Calm / Bright) is there for kids who want more contrast and pop.
 * **Night mode** turns the lamp down instead of repainting the room: deep cool charcoal with cream
-  words, no pure black and no pure white. It is a separate switch rather than a third palette, so
+  words, no pure black and no pure white. The sun/moon button beside Sound and Settings switches it
+  directly, and the same choice remains in Settings. It is separate from the palette, so
   it composes with Calm *or* Bright, and the two remain the decision they always were.
 * Objects keep their own colors at night - a red apple is still a red apple on charcoal, because
   the game is teaching colors, not moods. The one thing that dims is the coloring page, and it only
@@ -259,7 +270,7 @@ keep the reason.
 **Big and forgiving to aim at**
 * Buttons are at least 64px tall; answer cards are at least 150px.
 * Only ever three choices on screen, so the visual field stays quiet.
-* Coloring uses tap-to-fill, not a brush: no precision needed, no coloring outside lines.
+* Bucket fill needs no precision and never colors outside lines; freehand tools are an optional choice.
 
 **Fits the whole screen, either way up**
 * The rule on every screen: the question and all three answers visible at the same time. A
@@ -348,6 +359,7 @@ src/
     SettingsPanel.tsx     grown-up switches, all persisted
     ui.tsx                Btn, Choice, Instruction, Feedback, LevelPicker, useSpokenText
     ShapeGlyph.tsx        SVG shapes (so colors are exact, unlike emoji)
+    PlayroomArt.tsx       custom game illustrations and interface icons
     Celebration.tsx       the quiet star burst
     NativeBehavior.tsx    keep-awake, back button, speech in the background - app only
   games/
@@ -357,7 +369,11 @@ src/
     PatternsGame.tsx
     ColorsGame.tsx
     coloring/
-      ColoringGame.tsx    picker, palette, tap-to-fill, undo, save picture
+      ColoringGame.tsx    tools, palette, zoom/pan, undo, save picture
+      ColorPicker.tsx     saturation/brightness board, hue slider, hex input
+      ToolIcon.tsx        consistent tool illustrations
+      color.ts            hex and HSV color conversion
+      strokes.ts          pencil, crayon, marker, airbrush + pan bounds
       pages.ts            built-in SVG line art pages
       lineart.ts          any picture -> ink layer + wall map
       floodFill.ts        scanline flood fill + 1px bleed into the outline
@@ -407,9 +423,9 @@ Keep new games to three choices, one instruction, and a spoken version of everyt
   and flatter. On a phone, use the Android app: it has a real speech engine.
 * **Sound starts after the first tap.** Browsers block audio until a person touches
   the page, so nothing plays on load. That fits the design anyway: no surprises.
-* **The Coloring Book is tap-to-fill with a mouse or finger.** There is no
-  keyboard-only way to choose where the color goes; the rest of the playroom is
-  fully keyboard reachable.
+* **The Coloring Book works with a mouse, finger, or stylus.** Freehand drawing has no
+  keyboard-only equivalent. Zoom buttons and arrow-key panning are keyboard reachable;
+  the rest of the playroom is fully keyboard reachable too.
 * **A stray tap beside the drawing colors nothing.** The paper around the picture reaches the
   edge of the page, so instead of turning the whole page one color it says "That is the paper
   around the picture. Tap inside one of the shapes." A leak through a gap in the line is

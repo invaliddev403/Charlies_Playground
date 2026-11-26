@@ -464,7 +464,6 @@ if (first.shape === second.shape) {
     await fitsOnScreen(`${target.shape} counting game`)
   }
 }
-sh(['shell', 'settings', 'put', 'system', 'accelerometer_rotation', '1'])
 
 const starsBefore = await evaluate(`localStorage.getItem('charlies-playroom.stars.v1') ?? ''`)
 /**
@@ -524,6 +523,33 @@ const coloring = await interact(
 if (coloring.tiles > 0) ok('page picker rendered', `${coloring.tiles} built-in pages`)
 else bad('no coloring pages listed')
 
+const pageNames = await evaluate(`[...document.querySelectorAll('.page-grid')].at(-1)
+  ? [...[...document.querySelectorAll('.page-grid')].at(-1).querySelectorAll('.page-tile')].map((tile) => tile.textContent?.trim())
+  : []`)
+for (const [index, name] of pageNames.entries()) {
+  const rendered = await interact(
+    `const grids = document.querySelectorAll('.page-grid')
+     grids[grids.length - 1]?.querySelectorAll('.page-tile')[${index}]?.click()`,
+    `(() => {
+       const canvas = document.querySelector('.coloring__ink')
+       if (!canvas) return { title: '', ink: 0 }
+       const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data
+       let ink = 0
+       for (let p = 3; p < data.length; p += 4) if (data[p] > 50) ink++
+       return { title: document.querySelector('.coloring__canvas-wrap canvas')?.getAttribute('aria-label'), ink, width: canvas.width, height: canvas.height }
+     })()`,
+    1000,
+  )
+  if (rendered.ink > 5000 && rendered.width === 900 && rendered.height === 900) {
+    ok(`line art rendered: ${name}`, `${rendered.ink} ink pixels`)
+  } else bad(`line art missing or blank: ${name}`, JSON.stringify(rendered))
+  await interact(
+    `document.querySelector('button[aria-label="Other pictures"]')?.click()`,
+    `document.querySelectorAll('.page-tile').length`,
+    400,
+  )
+}
+
 const painting = await interact(
   click('.page-tile'),
   `({
@@ -546,6 +572,16 @@ const PAINT_PCT = `(() => {
      if (d[p + 3] > 0 && (d[p] < 240 || d[p + 1] < 240 || d[p + 2] < 240)) inked++
    }
    return Math.round((inked / (d.length / 4)) * 100)
+ })()`
+const PAINT_PIXELS = `(() => {
+   const c = [...document.querySelectorAll('.coloring__canvas-wrap canvas')].find((x) => !x.classList.contains('coloring__ink'))
+   if (!c) return -1
+   const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
+   let inked = 0
+   for (let p = 0; p < d.length; p += 4) {
+     if (d[p + 3] > 0 && (d[p] < 245 || d[p + 1] < 245 || d[p + 2] < 245)) inked++
+   }
+   return inked
  })()`
 
 const pick = await interact(
@@ -600,6 +636,139 @@ if (filled.colored < 70) ok('fills stay inside their shapes', `${filled.colored}
 else bad('a fill covered almost the whole page', `${filled.colored}%`)
 if (filled.undoEnabled) ok('undo became available after filling')
 else bad('undo still disabled after filling')
+
+step('coloring tools')
+await interact(
+  `document.querySelector('button[aria-label="Start the page again"]')?.click()
+   document.querySelector('.palette__swatch[aria-label="blue"]')?.click()`,
+  `document.querySelector('.coloring-tool[aria-label="Bucket fill"]') !== null`,
+  500,
+)
+let lastBrush = null
+for (const tool of ['Pencil', 'Crayon', 'Marker', 'Airbrush']) {
+  await interact(
+    `document.querySelector('button[aria-label="Start the page again"]')?.click()
+     document.querySelector('.coloring-tool[aria-label="${tool}"]')?.click()`,
+    `document.querySelector('.coloring-tool[aria-label="${tool}"]')?.getAttribute('aria-pressed')`,
+    400,
+  )
+  const brushed = await interact(
+    `const wrap = document.querySelector('.coloring__canvas-wrap')
+     const r = wrap.getBoundingClientRect()
+     const event = (type, fx, fy) => wrap.dispatchEvent(new PointerEvent(type, {
+       clientX: r.left + r.width * fx, clientY: r.top + r.height * fy,
+       bubbles: true, cancelable: true,
+     }))
+     window.__brushBefore = ${PAINT_PIXELS}
+     event('pointerdown', 0.24, 0.28)
+     for (let step = 1; step <= 8; step += 1) event('pointermove', 0.24 + step * 0.055, 0.28 + step * 0.035)
+     event('pointerup', 0.68, 0.56)`,
+    `({ before: window.__brushBefore, after: ${PAINT_PIXELS}, pressed: document.querySelector('.coloring-tool[aria-label="${tool}"]')?.getAttribute('aria-pressed') })`,
+    700,
+  )
+  lastBrush = brushed
+  if (brushed.pressed === 'true' && brushed.after > brushed.before) ok(`${tool.toLowerCase()} draws on the paint layer`, `${brushed.before} -> ${brushed.after} painted pixels`)
+  else bad(`${tool.toLowerCase()} did not draw`, JSON.stringify(brushed))
+}
+if (lastBrush) {
+  const undone = await interact(
+    `document.querySelector('button[aria-label="Undo"]')?.click()`,
+    PAINT_PIXELS,
+    500,
+  )
+  if (undone === lastBrush.before) ok('a brush stroke can be undone', `${lastBrush.after} -> ${undone} painted pixels`)
+  else bad('brush undo did not restore the previous paint', `${lastBrush.before}% expected, ${undone}% seen`)
+}
+
+await interact(
+  `document.querySelector('button[aria-label="More colors"]')?.click()`,
+  `document.querySelector('input[aria-label="Hex color code"]') !== null`,
+  400,
+)
+const custom = await interact(
+  `const input = document.querySelector('input[aria-label="Hex color code"]')
+   if (!input) throw new Error('custom color input missing')
+   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '#123abc')
+   input.dispatchEvent(new Event('input', { bubbles: true }))`,
+  `document.querySelector('input[aria-label="Hex color code"]')?.value ?? ''`,
+  400,
+)
+if (custom.toLowerCase() === '#123abc') ok('advanced color picker accepts a hex color', custom)
+else bad('advanced color picker did not accept the hex color', custom)
+const customChosen = await interact(
+  `([...document.querySelectorAll('.color-picker .btn')].find((b) => /Use this color/.test(b.textContent ?? '')))?.click()`,
+  `document.querySelector('.palette__swatch--custom')?.getAttribute('aria-label') ?? ''`,
+  500,
+)
+if (customChosen.includes('#123abc')) ok('custom color joins the palette', customChosen)
+else bad('custom color was not chosen', customChosen)
+
+await interact(
+  `document.querySelector('button[aria-label="Zoom in"]')?.click()
+   document.querySelector('button[aria-label="Zoom in"]')?.click()`,
+  `document.querySelector('button[aria-label="Zoom in"]')?.disabled`,
+  400,
+)
+await interact(
+  `document.querySelectorAll('.view-control--mode')[1]?.click()`,
+  `document.querySelectorAll('.view-control--mode')[1]?.getAttribute('aria-pressed')`,
+  400,
+)
+const moved = await interact(
+  `const wrap = document.querySelector('.coloring__canvas-wrap')
+   const r = wrap.getBoundingClientRect()
+   window.__moveBefore = { paint: ${PAINT_PCT}, transform: wrap.style.transform }
+   const event = (type, x, y) => wrap.dispatchEvent(new PointerEvent(type, {
+     clientX: x, clientY: y, bubbles: true, cancelable: true,
+   }))
+   event('pointerdown', r.left + r.width / 2, r.top + r.height / 2)
+   event('pointermove', r.left + r.width / 2 + 35, r.top + r.height / 2 + 20)
+   event('pointerup', r.left + r.width / 2 + 35, r.top + r.height / 2 + 20)`,
+  `({
+    transform: document.querySelector('.coloring__canvas-wrap')?.style.transform ?? '',
+    samePaint: ${PAINT_PCT} === window.__moveBefore.paint,
+    changedTransform: document.querySelector('.coloring__canvas-wrap')?.style.transform !== window.__moveBefore.transform,
+    movePressed: document.querySelectorAll('.view-control--mode')[1]?.getAttribute('aria-pressed'),
+  })`,
+  500,
+)
+if (moved.movePressed === 'true' && moved.changedTransform && moved.samePaint && !moved.transform.includes('translate(0px, 0px)')) {
+  ok('move mode pans without coloring', moved.transform)
+} else bad('move mode did not pan cleanly', JSON.stringify(moved))
+await interact(
+  `document.querySelectorAll('.view-control--mode')[0]?.click()`,
+  `document.querySelectorAll('.view-control--mode')[0]?.getAttribute('aria-pressed')`,
+  400,
+)
+const zoomDrawing = await interact(
+  `const wrap = document.querySelector('.coloring__canvas-wrap')
+   const r = wrap.getBoundingClientRect()
+   window.__zoomPaintBefore = ${PAINT_PIXELS}
+   const event = (type, fx, fy) => wrap.dispatchEvent(new PointerEvent(type, {
+     clientX: r.left + r.width * fx, clientY: r.top + r.height * fy,
+     bubbles: true, cancelable: true,
+   }))
+   event('pointerdown', 0.45, 0.45)
+   event('pointermove', 0.5, 0.5)
+   event('pointermove', 0.55, 0.52)
+   event('pointerup', 0.55, 0.52)`,
+  `({ before: window.__zoomPaintBefore, after: ${PAINT_PIXELS} })`,
+  500,
+)
+if (zoomDrawing.after > zoomDrawing.before) ok('color mode draws accurately while zoomed and panned')
+else bad('drawing while zoomed did not reach the paint layer', JSON.stringify(zoomDrawing))
+const resetZoom = await interact(
+  `document.querySelector('button[aria-label="Reset zoom"]')?.click()`,
+  `({
+    transform: document.querySelector('.coloring__canvas-wrap')?.style.transform ?? '',
+    moveDisabled: document.querySelectorAll('.view-control--mode')[1]?.disabled,
+  })`,
+  400,
+)
+if (resetZoom.transform.includes('scale(1)') && resetZoom.transform.includes('translate(0px, 0px)') && resetZoom.moveDisabled) {
+  ok('zoom reset restores the whole picture and color mode')
+} else bad('zoom reset did not restore the picture', JSON.stringify(resetZoom))
+
 await fitsOnScreen('coloring book', { mayScroll: true })
 
 step('settings')
@@ -690,6 +859,25 @@ else bad('Settings did not close when Done was tapped')
 sh(['shell', 'settings', 'put', 'system', 'accelerometer_rotation', '1'])
 
 step('night mode')
+const startedWithLights = await evaluate(`document.documentElement.dataset.night === 'on'`)
+const quickToggle = await interact(
+  `document.querySelector('button[aria-label^="Switch to"][aria-pressed]')?.click()`,
+  `({
+    night: document.documentElement.dataset.night === 'on',
+    pressed: document.querySelector('button[aria-label^="Switch to"][aria-pressed]')?.getAttribute('aria-pressed'),
+    label: document.querySelector('button[aria-label^="Switch to"][aria-pressed]')?.getAttribute('aria-label'),
+  })`,
+  500,
+)
+if (quickToggle.night === !startedWithLights && quickToggle.pressed === String(!startedWithLights)) {
+  ok('top-bar light/dark button changes the room', quickToggle.label)
+} else bad('top-bar light/dark button did not change the room', JSON.stringify(quickToggle))
+await interact(
+  `document.querySelector('button[aria-label^="Switch to"][aria-pressed]')?.click()`,
+  `(document.documentElement.dataset.night === 'on') === ${startedWithLights}`,
+  500,
+)
+
 /**
  * Night mode is only allowed to change how bright the room looks. The layout must
  * not move a pixel - `data-night` overrides colors, never sizes - and the words

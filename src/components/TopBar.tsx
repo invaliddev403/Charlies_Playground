@@ -1,6 +1,7 @@
 import { SettingsPanel } from './SettingsPanel'
 import { useSettings } from '../lib/settings'
 import { Btn } from './ui'
+import { UiIcon } from './PlayroomArt'
 
 interface TopBarProps {
   title: string
@@ -16,12 +17,12 @@ interface TopBarProps {
  * where things are is a big part of a child feeling safe to explore.
  */
 export function TopBar({ title, gameId, onHome, settingsOpen, onToggleSettings }: TopBarProps) {
-  const { sound, update } = useSettings()
+  const { sound, night, update } = useSettings()
   return (
     <header className="topbar">
       {gameId !== null && (
         <Btn variant="icon" aria-label="Go home" title="Go home" onClick={onHome}>
-          🏠
+          <UiIcon name="home" />
         </Btn>
       )}
       <span className="topbar__title">{title}</span>
@@ -34,7 +35,17 @@ export function TopBar({ title, gameId, onHome, settingsOpen, onToggleSettings }
           title={sound ? 'Sound on' : 'Sound off'}
           onClick={() => update('sound', !sound)}
         >
-          {sound ? '🔊' : '🔇'}
+          <UiIcon name={sound ? 'sound' : 'muted'} />
+        </Btn>
+        <Btn
+          variant="icon"
+          sound="none"
+          aria-pressed={night}
+          aria-label={night ? 'Switch to light mode' : 'Switch to dark mode'}
+          title={night ? 'Light mode' : 'Dark mode'}
+          onClick={() => update('night', !night)}
+        >
+          <UiIcon name={night ? 'sun' : 'moon'} />
         </Btn>
         <Btn
           variant="icon"
@@ -43,7 +54,7 @@ export function TopBar({ title, gameId, onHome, settingsOpen, onToggleSettings }
           aria-expanded={settingsOpen}
           onClick={onToggleSettings}
         >
-          ⚙️
+          <UiIcon name="settings" />
         </Btn>
       </div>
       {settingsOpen && <SettingsPanel onClose={onToggleSettings} />}

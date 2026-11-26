@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { GAMES } from '../games/registry'
 import { useProgress } from '../lib/progress'
 import { speak } from '../lib/speech'
+import { GameIcon, PlayroomMark } from './PlayroomArt'
 
 let welcomed = false
 
@@ -15,37 +16,50 @@ export function Home({ onOpen }: { onOpen: (gameId: string) => void }) {
   }, [])
 
   return (
-    <>
+    <div className="home">
       <div className="hero">
-        <h1 className="hero__title">Charlie&apos;s Playroom</h1>
-        <p className="hero__sub">
-          Pick a game. There is no timer, no losing and no game over. You can play again and again.
-        </p>
-        {total > 0 && (
-          <p className="hero__stars">
-            <span className="star-hud">
-              ⭐ {total} star{total === 1 ? '' : 's'} you have earned
-            </span>
-          </p>
-        )}
+        <div className="hero__copy">
+          <p className="hero__eyebrow">YOUR LITTLE WORLD OF PLAY</p>
+          <h1 className="hero__title">What shall we play today?</h1>
+          <p className="hero__sub">Pick a game and have some fun. No timers, no losing — just play!</p>
+          {total > 0 && (
+            <p className="hero__stars">
+              <span className="star-hud" aria-label={`${total} stars earned`}>
+                <span aria-hidden="true">★</span> {total} star{total === 1 ? '' : 's'}
+              </span>
+            </p>
+          )}
+        </div>
+        <div className="hero__art">
+          <PlayroomMark />
+        </div>
       </div>
 
-      <div className="home-grid">
-        {GAMES.map((game) => (
-          <button key={game.id} type="button" className="card game-card" onClick={() => onOpen(game.id)}>
-            <span className="game-card__icon" aria-hidden="true">
-              {game.icon}
-            </span>
-            <span className="game-card__title">{game.title}</span>
-            <span className="game-card__sub">{game.subtitle}</span>
-            <span className="game-card__stars" aria-label={`${starsFor(game.id)} stars in ${game.title}`}>
-              {'⭐'.repeat(Math.min(starsFor(game.id), 5))}
-              {starsFor(game.id) > 5 ? ` +${starsFor(game.id) - 5}` : ''}
-              {starsFor(game.id) === 0 ? '☆' : ''}
-            </span>
-          </button>
-        ))}
+      <div className="home-grid" aria-label="Choose a game">
+        {GAMES.map((game) => {
+          const stars = starsFor(game.id)
+          return (
+            <button
+              key={game.id}
+              type="button"
+              className={`card game-card game-card--${game.id}`}
+              onClick={() => onOpen(game.id)}
+            >
+              <span className="game-card__stars" aria-label={`${stars} stars in ${game.title}`}>
+                <span aria-hidden="true">★</span> {stars}
+              </span>
+              <span className="game-card__icon" aria-hidden="true">
+                <GameIcon game={game.id} />
+              </span>
+              <span className="game-card__title">{game.title}</span>
+              <span className="game-card__sub">{game.subtitle}</span>
+              <span className="game-card__play" aria-hidden="true">
+                Let&apos;s play <span>→</span>
+              </span>
+            </button>
+          )
+        })}
       </div>
-    </>
+    </div>
   )
 }

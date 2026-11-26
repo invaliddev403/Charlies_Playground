@@ -6,6 +6,8 @@ import { readFileSync } from 'node:fs'
 import { choices, pick, randInt, shuffle } from '../src/lib/random.ts'
 import { pluralForm, pluralize } from '../src/lib/plural.ts'
 import { bleedRegion, countPixels, floodRegion, reachesEdge } from '../src/games/coloring/floodFill.ts'
+import { clampPan } from '../src/games/coloring/strokes.ts'
+import { hexToHsv, hsvToHex, normalizeHex } from '../src/games/coloring/color.ts'
 
 let failures = 0
 function check(name: string, condition: boolean): void {
@@ -86,6 +88,23 @@ function check(name: string, condition: boolean): void {
   const leakyRatio = leaky ? countPixels(leaky) / (width * height) : 0
   check('a gap lets color escape (so the app can warn)', leakyRatio > 0.9)
   check('escaped color reaches the edge, so the tap is refused', leaky !== null && reachesEdge(leaky, width, height))
+}
+
+// --- custom colors and picture navigation ----------------------------------
+{
+  check('short hex colors expand', normalizeHex('#a0F') === '#aa00ff')
+  check('invalid hex colors are refused', normalizeHex('#12xx00') === null)
+  check('HSV converts pure red', hsvToHex({ h: 0, s: 100, v: 100 }) === '#ff0000')
+  check('HSV converts pure blue', hsvToHex({ h: 240, s: 100, v: 100 }) === '#0000ff')
+  check('HSV converts white', hsvToHex({ h: 180, s: 0, v: 100 }) === '#ffffff')
+  check('hex to HSV finds hue', Math.round(hexToHsv('#00ff00').h) === 120)
+  const colors = ['#7164d9', '#cd5454', '#f2cf4b', '#63a45f', '#000000', '#ffffff']
+  check('color conversion round trips', colors.every((hex) => hsvToHex(hexToHsv(hex)) === hex))
+
+  const zoomed = clampPan({ x: 500, y: -500 }, 2, 400, 200)
+  check('pan stays inside the zoomed picture', zoomed.x === 200 && zoomed.y === -100)
+  const unzoomed = clampPan({ x: 50, y: 50 }, 1, 400, 200)
+  check('pan resets at normal zoom', unzoomed.x === 0 && unzoomed.y === 0)
 }
 
 // --- saying the number of things out loud ----------------------------------
