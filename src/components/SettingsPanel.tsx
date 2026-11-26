@@ -5,10 +5,18 @@ import { useProgress } from '../lib/progress'
 import { getSpeechSupport, onSpeechSupport, stopSpeaking } from '../lib/speech'
 import { Btn } from './ui'
 
+/**
+ * Only the settings that really are on/off. Derived rather than written out, so
+ * adding a switch to `Settings` puts it in this list by itself - and so nothing
+ * that is *not* a boolean can be handed to `ToggleRow`, which used to be able to
+ * write `true` into `theme` and leave the playroom with no palette at all.
+ */
+type SwitchSetting = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings]
+
 interface ToggleRowProps {
   name: string
   help: string
-  setting: keyof Settings
+  setting: SwitchSetting
   on: boolean
   onLabel?: string
   offLabel?: string
@@ -31,6 +39,50 @@ function ToggleRow({ name, help, setting, on, onLabel = 'On', offLabel = 'Off' }
       >
         {on ? onLabel : offLabel}
       </button>
+    </div>
+  )
+}
+
+/**
+ * A choice between two named things, shown as two labelled buttons rather than a
+ * switch. A switch could only ever answer yes or no, which is how the palette
+ * setting once got the boolean `true` written into it and the playroom quietly
+ * stopped having colors at all; it also makes "Calm" the absence of something
+ * instead of the thing it is.
+ */
+function ChoiceRow<T extends keyof Settings>({
+  name,
+  help,
+  setting,
+  value,
+  options,
+}: {
+  name: string
+  help: string
+  setting: T
+  value: Settings[T]
+  options: Array<{ value: Settings[T]; label: string }>
+}) {
+  const { update } = useSettings()
+  return (
+    <div className="setting-row">
+      <div className="setting-row__text">
+        <div className="setting-row__name">{name}</div>
+        <div className="setting-row__help">{help}</div>
+      </div>
+      <div className="setting-row__choices" role="group" aria-label={name}>
+        {options.map((option) => (
+          <button
+            key={String(option.value)}
+            type="button"
+            className="toggle"
+            aria-pressed={option.value === value}
+            onClick={() => update(setting, option.value)}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
     </div>
   )
 }
@@ -95,13 +147,23 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
           on={settings.motion}
         />
         <ToggleRow name="Bigger text" help="Larger words everywhere." setting="bigText" on={settings.bigText} />
-        <ToggleRow
-          name="Bright colors"
-          help="Off is the calm, muted palette. Turn on for a more vivid look."
+        <ChoiceRow
+          name="Colors"
+          help="Calm is the muted, low-arousal palette. Bright is more vivid."
           setting="theme"
-          on={settings.theme === 'bright'}
-          onLabel="Bright"
-          offLabel="Calm"
+          value={settings.theme}
+          options={[
+            { value: 'calm', label: 'Calm' },
+            { value: 'bright', label: 'Bright' },
+          ]}
+        />
+        <ToggleRow
+          name="Night mode"
+          help="Dims the whole playroom for bedtime. Objects keep their colors, and the coloring page stays paper."
+          setting="night"
+          on={settings.night}
+          onLabel="Dim"
+          offLabel="Normal"
         />
 
         <div className="setting-row">

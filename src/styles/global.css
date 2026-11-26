@@ -6,10 +6,15 @@
  *  - One clear thing to look at at a time.
  *  - The answer never moves, shrinks or disappears when chosen.
  *  - `data-theme="calm"` (default) is a low-arousal palette; `bright` is louder.
+ *  - `data-night="on"` turns the lights down without moving anything.
  *  - `data-motion="off"` removes every transition and animation.
  */
 
 :root {
+  /* The playroom is a light place unless night mode says otherwise, and saying
+   * so explicitly stops a phone in dark mode from drawing its own dark canvas
+   * behind a cream screen. */
+  color-scheme: light;
   --paper: #f1ece1;
   --surface: #fffdf7;
   --surface-2: #f7f2e7;
@@ -24,6 +29,16 @@
   --leaf: #5c8c56;
   --focus: #17605c;
   --shadow: 0 6px 18px rgb(47 59 58 / 10%);
+  /* The four colors below are not palettes, they are jobs: words sitting on a
+   * filled button, the same teal pressed, the tile once an answer is right, and
+   * the paper a coloring page is drawn on. Night mode changes them, so they have
+   * to be decisions rather than hard-coded values. */
+  --on-accent: #fff;
+  --accent-deep: #276b67;
+  --tint-right: #e8f2e6;
+  --page: #fff;
+  --swatch-line: rgb(0 0 0 / 12%);
+  --backdrop: rgb(47 59 58 / 45%);
   --radius: 22px;
   --radius-small: 14px;
   --fs-body: 1.15rem;
@@ -46,14 +61,98 @@
   --ink: #241f33;
   --ink-soft: #5a5470;
   --line: #e8d9a6;
-  --accent: #0f8bd0;
+  /* The blue this theme was drawn with, one shade deeper: white words on it were
+   * 3.7 to 1, which is the kind of thing nobody notices until a device check does
+   * the arithmetic. `--accent-deep` is the same blue pressed. */
+  --accent: #0b79b6;
+  --accent-deep: #095f90;
+  --on-accent: #fff;
   --accent-soft: #cfeeff;
   --sun: #f5a300;
   --berry: #e0356b;
   --sky: #1d7fd6;
   --leaf: #2f9e44;
   --focus: #0b6ea6;
+  --accent-deep: #0b79b6;
+  --tint-right: #ddf3e2;
   --shadow: 0 8px 22px rgb(36 31 51 / 16%);
+}
+
+/* ---------- night mode ----------
+ *
+ * The same playroom with the lamp turned down, for a child who is sensitive to
+ * bright screens or who is playing just before bed.
+ *
+ * Deliberately not an inverted palette. Three rules kept it out of trouble:
+ *
+ *  - **No pure black and no pure white.** `#000` against a bright emoji is the
+ *    harshest thing a screen can do, so the background is a deep, slightly cool
+ *    charcoal and the text is the same cream the day palette uses for its paper,
+ *    turned down a little.
+ *  - **Objects keep their colors.** A red balloon that goes pink at night is a
+ *    different balloon, so the crayon colors, the color-mixing dots and the
+ *    coloring page itself are only *dimmed*, never re-colored.
+ *  - **The paper stays paper.** A coloring page that has gone grey stops being a
+ *    page, so `--page` goes to a soft warm grey rather than dark, and the whole
+ *    picture is dimmed with a filter - which is CSS only, so the saved picture
+ *    is still as bright as the child made it.
+ *
+ * It is a light-level setting, so it works with either palette: `calm` at night
+ * lifts its muted teal just enough to stay a teal on charcoal, and `bright` at
+ * night keeps its vivid hues, lightened so words on a filled button are still
+ * readable. Nothing here changes size or position, so no screen starts scrolling
+ * because the lights went down.
+ */
+:root[data-night='on'] {
+  --paper: #1a1f21;
+  --surface: #242c2d;
+  --surface-2: #2e383a;
+  --ink: #ece6d8;
+  --ink-soft: #9fada8;
+  --line: #3d4849;
+  --accent: #56b0a7;
+  --accent-soft: #27403f;
+  --accent-deep: #3f8f88;
+  --on-accent: #101716;
+  --sun: #eab659;
+  --berry: #d98091;
+  --sky: #7ba9cf;
+  --leaf: #79b671;
+  --tint-right: #26402f;
+  --focus: #8ed6ce;
+  --page: #cbc5b8;
+  --swatch-line: rgb(255 255 255 / 26%);
+  --backdrop: rgb(6 9 10 / 62%);
+  --shadow: 0 6px 18px rgb(0 0 0 / 45%);
+  /* Tells the WebView to draw its scrollbars, overscroll glow and form controls
+   * for a dark page; without it a dark playroom flashes white when a list bounces. */
+  color-scheme: dark;
+}
+
+/* Vivid hues at night: the same choices, lifted so they hold up on charcoal. */
+:root[data-night='on'][data-theme='bright'] {
+  --paper: #171a21;
+  --surface: #22262f;
+  --surface-2: #2b3140;
+  --line: #3b4252;
+  --accent: #57bcf5;
+  --accent-soft: #1e3a4d;
+  --accent-deep: #3f9fd9;
+  --sun: #ffc94d;
+  --berry: #ff8fb2;
+  --sky: #6cb8ff;
+  --leaf: #6fce7f;
+  --tint-right: #22402a;
+  --focus: #a9dcff;
+  --page: #c6c8ce;
+}
+
+/* The coloring page is the one bright thing in the room, so it is turned down
+ * rather than darkened: both canvases are inside the wrap and dim together. */
+:root[data-night='on'] .coloring__canvas-wrap,
+:root[data-night='on'] .page-tile img,
+:root[data-night='on'] .page-tile canvas {
+  filter: brightness(0.82);
 }
 
 :root[data-bigtext='on'] {
@@ -204,15 +303,11 @@ button {
 .btn--primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .btn--primary:hover {
-  background: #276b67;
-}
-
-:root[data-theme='bright'] .btn--primary:hover {
-  background: #0b79b6;
+  background: var(--accent-deep);
 }
 
 .btn--icon {
@@ -376,11 +471,7 @@ button {
 
 .choice--chosen-right {
   border-color: var(--leaf);
-  background: #e8f2e6;
-}
-
-:root[data-theme='bright'] .choice--chosen-right {
-  background: #ddf3e2;
+  background: var(--tint-right);
 }
 
 .choice--hint {
@@ -459,7 +550,7 @@ button {
 
 .level-picker__btn[aria-pressed='true'] {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 /* ---------- counting ---------- */
@@ -615,7 +706,9 @@ button {
   width: 100%;
   height: 92px;
   border-radius: 16px;
-  border: 3px solid rgb(0 0 0 / 12%);
+  /* A ring rather than a shadow: at night a black edge simply vanishes into the
+   * background, so the line turns light and the swatch keeps its shape. */
+  border: 3px solid var(--swatch-line);
 }
 
 /* The color being asked about, shown large above the answers. In the markup it
@@ -635,7 +728,7 @@ button {
   width: clamp(64px, 16vw, 110px);
   aspect-ratio: 1;
   border-radius: 50%;
-  border: 4px solid rgb(0 0 0 / 12%);
+  border: 4px solid var(--swatch-line);
 }
 
 /* ---------- coloring ---------- */
@@ -654,7 +747,7 @@ button {
   border-radius: var(--radius);
   overflow: hidden;
   border: 3px solid var(--line);
-  background: #fff;
+  background: var(--page);
   box-shadow: var(--shadow);
 }
 
@@ -722,7 +815,7 @@ button {
   width: 100%;
   aspect-ratio: 1;
   object-fit: contain;
-  background: #fff;
+  background: var(--page);
   border-radius: 10px;
 }
 
@@ -803,7 +896,9 @@ button {
   justify-content: center;
   padding: max(18px, calc(18px + var(--sa-top))) calc(18px + var(--sa-right))
     max(18px, calc(18px + var(--sa-bottom))) calc(18px + var(--sa-left));
-  background: rgb(47 59 58 / 45%);
+  /* Night mode makes this deeper: a 45% grey veil over a dark room lets the page
+   * behind it still glow. */
+  background: var(--backdrop);
   z-index: 80;
 }
 
@@ -855,6 +950,15 @@ button {
   font-size: 0.98rem;
 }
 
+/* The two buttons of a choice, sitting together as one control instead of
+ * floating apart at the ends of the row. */
+.setting-row__choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 .setting-note {
   margin: 10px 0 0;
   padding: 12px 14px;
@@ -877,7 +981,7 @@ button {
 .toggle[aria-pressed='true'] {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .footer {

@@ -43,8 +43,14 @@ let failures = 0
  * Known noise from Capacitor itself, not from the playroom: it injects the safe
  * area variables as soon as insets arrive, which can be before there is a
  * document. It retries and succeeds, so it is reported but not counted.
+ *
+ * The second pattern is Android's speech engine not being awake yet in the first
+ * second after launch. Capacitor's core logs a rejected plugin call even when the
+ * app has caught it, and `src/lib/speech.ts` immediately repeats the sentence in the
+ * device's own language - so what matters is the `speech` check further down, which
+ * asks whether a sentence really reached the engine.
  */
-const KNOWN_NOISE = [/Error injecting safe area CSS/]
+const KNOWN_NOISE = [/Error injecting safe area CSS/, /This language is not supported/]
 function isKnownNoise(line) {
   return KNOWN_NOISE.some((re) => re.test(line))
 }
@@ -82,6 +88,7 @@ await new Promise((resolve, reject) => {
 let nextId = 1
 const pending = new Map()
 const consoleErrors = []
+const consoleEvents = []
 
 /**
  * Console arguments arrive as remote objects, not text, and an Error in
@@ -104,6 +111,43 @@ function describeArg(arg) {
   return `<${arg.type ?? 'unknown'}>`
 }
 
+/**
+ * An object argument arrives as a handle to something still in the page, not as text,
+ * which is how a failure gets reported as "FAIL console - Object" - a message nobody
+ * can act on. Each handle is therefore asked for its own words, at the end of the run
+ * rather than during it, because that is a round trip per object and the playroom is
+ * busy while it is being driven.
+ */
+async function describeConsoleEvents() {
+  const lines = []
+  for (const params of consoleEvents) {
+    const frame = params.stackTrace?.callFrames?.[0]
+    const where = frame ? ` (${String(frame.url).split('/').pop()}:${frame.lineNumber + 1})` : ''
+    const parts = []
+    for (const arg of params.args ?? []) {
+      let described = null
+      if (arg.objectId) {
+        try {
+          const resolved = await send('Runtime.callFunctionOn', {
+            objectId: arg.objectId,
+            returnByValue: true,
+            functionDeclaration: `function () {
+              if (this instanceof Error) return this.stack ?? String(this)
+              try { return JSON.stringify(this) ?? String(this) } catch { return String(this) }
+            }`,
+          })
+          if (typeof resolved?.result?.value === 'string') described = resolved.result.value
+        } catch {
+          // The page may have moved on and taken the object with it.
+        }
+      }
+      parts.push(described ?? describeArg(arg))
+    }
+    lines.push(`${params.type}: ${parts.join(' ')}${where}`)
+  }
+  return lines
+}
+
 ws.addEventListener('message', (event) => {
   const message = JSON.parse(event.data)
   if (message.id && pending.has(message.id)) {
@@ -114,10 +158,8 @@ ws.addEventListener('message', (event) => {
     return
   }
   if (message.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(message.params.type)) {
-    const where = message.params.stackTrace?.callFrames?.[0]
-      ? ` (${message.params.stackTrace.callFrames[0].url.split('/').pop()}:${message.params.stackTrace.callFrames[0].lineNumber + 1})`
-      : ''
-    consoleErrors.push(`${message.params.type}: ${(message.params.args ?? []).map(describeArg).join(' ')}${where}`)
+    // Kept raw: an object argument is only worth its full text once, at the end.
+    consoleEvents.push(message.params)
   }
   if (message.method === 'Runtime.exceptionThrown') {
     const details = message.params.exceptionDetails ?? {}
@@ -297,7 +339,7 @@ if (env.native) ok('running as a native app', `platform=${env.platform}`)
 else bad('Capacitor bridge missing', 'the app is behaving like a web page')
 if (env.webSpeech === 'undefined') ok('no web speechSynthesis', 'as expected in a WebView - proves the native TTS path is needed')
 else ok('web speechSynthesis present', env.webSpeech)
-for (const needed of ['TextToSpeech', 'Haptics', 'App', 'StatusBar', 'Filesystem', 'Share', 'KeepAwake']) {
+for (const needed of ['TextToSpeech', 'Haptics', 'App', 'Filesystem', 'Share', 'KeepAwake', 'RoomBars']) {
   if (env.plugins.includes(needed)) ok(`plugin registered: ${needed}`)
   else bad(`plugin not registered: ${needed}`)
 }
@@ -647,6 +689,204 @@ if (closed) ok('Done closes Settings')
 else bad('Settings did not close when Done was tapped')
 sh(['shell', 'settings', 'put', 'system', 'accelerometer_rotation', '1'])
 
+step('night mode')
+/**
+ * Night mode is only allowed to change how bright the room looks. The layout must
+ * not move a pixel - `data-night` overrides colors, never sizes - and the words
+ * have to stay readable in the dim bedroom this mode exists for.
+ *
+ * So the contrast is measured rather than admired, for all four combinations:
+ * `calm` and `bright` are two palettes and night mode makes a third version of
+ * each, because a mid-teal that looks fine on cream goes muddy on charcoal.
+ */
+const SEE_LOOK = `(() => {
+   const styles = getComputedStyle(document.documentElement)
+   const token = (name) => styles.getPropertyValue(name).trim()
+   // Asking the browser to draw the color and reading it back is the only way to
+   // compare palettes: a token may be shorthand hex, full hex, a name or rgb(),
+   // and re-implementing that here is how \`#fff\` once became \`rgb(15, 15, 15)\`.
+   const probe = document.createElement('span')
+   probe.style.cssText = 'position:absolute;visibility:hidden'
+   document.documentElement.append(probe)
+   const channelsOf = (color) => {
+     probe.style.color = ''
+     probe.style.color = color
+     if (!probe.style.color) return null
+     const numbers = getComputedStyle(probe).color.match(/[\\d.]+/g)
+     return numbers ? numbers.slice(0, 3).map((n) => Number(n) / 255) : null
+   }
+   const luminance = (color) => {
+     const channels = channelsOf(color)
+     if (!channels) return null
+     const [r, g, b] = channels.map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4))
+     return 0.2126 * r + 0.7152 * g + 0.0722 * b
+   }
+   const against = (a, b) => {
+     const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+     return +((high + 0.05) / (low + 0.05)).toFixed(2)
+   }
+   const body = getComputedStyle(document.body)
+   const seen = {
+     theme: document.documentElement.dataset.theme ?? 'calm',
+     night: document.documentElement.dataset.night === 'on',
+     // Kept in the message as well as the arithmetic: a contrast check that fails
+     // without saying which two colors were compared is a check nobody can fix.
+     colors: {
+       ink: token('--ink'),
+       paper: token('--paper'),
+       surface: token('--surface'),
+       soft: token('--ink-soft'),
+       onAccent: token('--on-accent'),
+       accent: token('--accent'),
+     },
+     paperAsDrawn: body.backgroundColor,
+     pageLight: +luminance(body.backgroundColor).toFixed(3),
+     wordsOnPaper: against(token('--ink'), token('--paper')),
+     wordsOnCard: against(token('--ink'), token('--surface')),
+     smallPrint: against(token('--ink-soft'), token('--surface')),
+     onFilledButton: against(token('--on-accent'), token('--accent')),
+   }
+   probe.remove()
+   return seen
+ })()`
+
+/**
+ * Opens Settings, puts the switches where they are asked for (tapping only the
+ * ones that disagree, so this is a no check when already right), reads the page
+ * back and closes the panel with Done - the way a grown-up does it.
+ */
+async function setLook({ theme, night }) {
+  await interact(click('button[aria-label*="ettings"], button[title*="ettings"]'), `1`, 600)
+  const seen = await interact(
+    `const row = (pattern) => {
+       const found = [...document.querySelectorAll('.setting-row')].find((r) => pattern.test(r.textContent ?? ''))
+       if (!found) throw new Error('Settings has no row matching ' + pattern)
+       return found
+     }
+     // A choice: several buttons, each with its own name. Tap the one that is not
+     // already pressed, by the words written on it, because those are the words a
+     // grown-up reads.
+     const press = (pattern, label) => {
+       const btn = [...row(pattern).querySelectorAll('button')].find((b) => (b.textContent ?? '').trim() === label)
+       if (!btn) throw new Error('Settings has no "' + label + '" button')
+       if (btn.getAttribute('aria-pressed') !== 'true') btn.click()
+     }
+     // A switch: one button whose label tells you which state you are in, so the
+     // thing to compare is the state, not the words.
+     const flip = (pattern, want) => {
+       const btn = row(pattern).querySelector('.toggle')
+       if (!btn) throw new Error('Settings has no switch matching ' + pattern)
+       if ((btn.getAttribute('aria-pressed') === 'true') !== want) btn.click()
+     }
+     press(/Colors/, ${JSON.stringify(theme === 'bright' ? 'Bright' : 'Calm')})
+     flip(/Night mode/, ${night})`,
+    SEE_LOOK,
+    800,
+  )
+  await interact(
+    `const done = [...document.querySelectorAll('.modal .btn')].find((b) => /Done/.test(b.textContent ?? ''))
+     if (!done) throw new Error('Settings has no Done button')
+     done.click()`,
+    `document.querySelector('.modal') === null`,
+    400,
+  )
+  return seen
+}
+
+/**
+ * The two bands Android paints itself - the strip behind the clock and the strip
+ * behind the gesture pill - read straight out of a screenshot.
+ *
+ * These are outside the page, so every stylesheet check in the world could pass
+ * while they stayed cream. `screencap` without `-p` answers with a 16 byte header
+ * and raw RGBA, which is a handful of lines to read and needs no image library.
+ */
+function systemBandcolors() {
+  const raw = execFileSync(adb, ['exec-out', 'screencap'], { maxBuffer: 1 << 28 })
+  const width = raw.readUInt32LE(0)
+  const height = raw.readUInt32LE(4)
+  // Away from the middle: the clock sits on the left of the top band and the pill in
+  // the middle of the bottom one, and either would be read as the band's color.
+  const sample = (x, y) => {
+    const i = 16 + (y * width + x) * 4
+    const [r, g, b] = [raw[i], raw[i + 1], raw[i + 2]]
+    return {
+      hex: '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join(''),
+      lightness: +((0.2126 * r + 0.7152 * g + 0.0722 * b) / 255).toFixed(2),
+    }
+  }
+  return { 'status bar': sample(Math.round(width * 0.3), 6), 'gesture bar': sample(Math.round(width * 0.3), height - 6) }
+}
+
+const startedAs = await evaluate(SEE_LOOK)
+
+for (const theme of ['calm', 'bright']) {
+  for (const night of [false, true]) {
+    const seen = await setLook({ theme, night })
+    const label = `${seen.theme} colors, ${seen.night ? 'at night' : 'in daylight'}`
+    const contrasts = {
+      words: seen.wordsOnPaper,
+      'on a card': seen.wordsOnCard,
+      'small print': seen.smallPrint,
+      'on a filled button': seen.onFilledButton,
+    }
+    const weakest = Object.entries(contrasts).sort((a, b) => a[1] - b[1])[0]
+    if (weakest[1] >= 4.5) ok(`readable in ${label}`, `the weakest pair is "${weakest[0]}" at ${weakest[1]} to 1`)
+    else bad(`hard to read in ${label}`, `"${weakest[0]}" is only ${weakest[1]} to 1 (needs 4.5)`)
+
+    // And the lights have to actually go down: a `data-night` that changes tokens
+    // but not the page would pass every other check here while doing nothing.
+    const dim = seen.night ? seen.pageLight < 0.08 : seen.pageLight > 0.6
+    if (dim) ok(`the room really is ${seen.night ? 'dim' : 'bright'} in ${label}`, `page lightness ${seen.pageLight}`)
+    else bad(`night mode did not change the page in ${label}`, `page lightness ${seen.pageLight}`)
+
+    // The bands Android draws are the part a stylesheet cannot reach, and the part a
+    // screenshot of the page would never show either.
+    for (const [where, band] of Object.entries(systemBandcolors())) {
+      const follows = seen.night ? band.lightness < 0.25 : band.lightness > 0.75
+      if (follows) ok(`android's own ${where} band follows in ${label}`, `${band.hex}, lightness ${band.lightness}`)
+      else bad(`${where} band left behind in ${label}`, `${band.hex}, lightness ${band.lightness}`)
+    }
+  }
+}
+
+/**
+ * The claim being made is "colors only". Counting is the game with the least
+ * room to spare, so it is measured again with the lights down: if night mode had
+ * moved anything, this is where it would show.
+ */
+const MENU_SIZE = `({
+   overflow: Math.max(document.documentElement.scrollHeight, document.body.scrollHeight) - innerHeight,
+   cards: document.querySelectorAll('.game-card').length,
+ })`
+
+await setLook({ theme: 'calm', night: false })
+await goHome()
+// The menu is measured twice at the same shape rather than against zero, because on a
+// phone standing up the menu really does scroll - that is what a phone menu does - and
+// the only promise is that the lights make no difference to it.
+const menuByDay = await evaluate(MENU_SIZE)
+
+await setLook({ theme: 'calm', night: true })
+await goHome()
+const menuAtNight = await evaluate(MENU_SIZE)
+if (menuAtNight.cards === 5 && Math.abs(menuAtNight.overflow - menuByDay.overflow) <= 2) {
+  ok(
+    'the menu is the same size at night',
+    `${menuAtNight.cards} cards, ${menuByDay.overflow}px by day, ${menuAtNight.overflow}px at night`,
+  )
+} else {
+  bad(
+    'night mode moved the menu',
+    `${menuAtNight.cards} cards, ${menuByDay.overflow}px by day vs ${menuAtNight.overflow}px at night`,
+  )
+}
+
+await interact(openGame('Count It!'), `location.hash`, 700)
+await everyLevelFits('counting at night')
+
+await setLook({ theme: startedAs.theme, night: startedAs.night })
+
 step('native round trips')
 /**
  * These ask the device directly, the way the playroom does, so a missing speech
@@ -687,7 +927,7 @@ const log = sh(['logcat', '-d', '-v', 'brief'], { maxBuffer: 64 << 20 })
 const logLines = log.split(/\r?\n/)
 const nativeCalls = [...new Set(logLines.map((line) => line.match(/pluginId: (\w+), methodName: (\w+)/)).filter(Boolean).map((m) => `${m[1]}.${m[2]}`))]
 ok('calls that reached Android', nativeCalls.join(', ') || '(none)')
-for (const needed of ['Haptics.impact', 'TextToSpeech.speak', 'KeepAwake', 'Filesystem.writeFile']) {
+for (const needed of ['Haptics.impact', 'TextToSpeech.speak', 'KeepAwake', 'Filesystem.writeFile', 'RoomBars.setStyle']) {
   if (nativeCalls.some((call) => call.includes(needed))) ok(`the playroom really used ${needed}`)
   else bad(`${needed} never reached Android`, nativeCalls.join(', ') || '(no calls at all)')
 }
@@ -698,6 +938,7 @@ const voices = logLines.filter((line) => /TextToSpeech.*init|tts.*engine/i.test(
 for (const line of voices) ok('speech engine', line.trim().slice(0, 150))
 
 step('console output during the run')
+consoleErrors.push(...(await describeConsoleEvents()))
 const noise = consoleErrors.filter(isKnownNoise)
 const real = consoleErrors.filter((line) => !isKnownNoise(line))
 if (noise.length) ok(`${noise.length} known Capacitor start-up message(s) ignored`)

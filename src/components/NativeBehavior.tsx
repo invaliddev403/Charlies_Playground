@@ -17,8 +17,6 @@ interface NativeBehaviorProps {
  *   quitting, which is what a child expects from a game.
  * - **Speech stops in the background.** No sentence finishing out loud after the
  *   app is put away.
- * - **Status bar matches the calm palette** so the top of the screen is not a hard
- *   black band.
  */
 export function NativeBehavior({ isHome, onHome }: NativeBehaviorProps) {
   // Read through a ref so the listeners are registered once but always see the
@@ -33,14 +31,12 @@ export function NativeBehavior({ isHome, onHome }: NativeBehaviorProps) {
     const handles: { remove: () => Promise<void> }[] = []
 
     void (async () => {
-      const [keepAwakeModule, appModule, barModule] = await Promise.all([
+      const [keepAwakeModule, appModule] = await Promise.all([
         import('@capacitor-community/keep-awake'),
         import('@capacitor/app'),
-        import('@capacitor/status-bar'),
       ])
       const { KeepAwake } = keepAwakeModule
       const { App } = appModule
-      const { StatusBar, Style } = barModule
 
       if (stopped) {
         void KeepAwake.allowSleep().catch(() => undefined)
@@ -48,9 +44,6 @@ export function NativeBehavior({ isHome, onHome }: NativeBehaviorProps) {
       }
 
       void KeepAwake.keepAwake().catch(() => undefined)
-      // Dark icons: the playroom background is light in both themes.
-      void StatusBar.setStyle({ style: Style.Light }).catch(() => undefined)
-      void StatusBar.setBackgroundColor({ color: '#f1ece1' }).catch(() => undefined)
 
       handles.push(await App.addListener('backButton', () => {
         stopSpeaking()

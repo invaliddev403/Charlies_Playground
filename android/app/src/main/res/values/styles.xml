@@ -15,16 +15,20 @@
         <item name="android:background">@null</item>
 
         <!-- Cream, right up to the edges. A white flash before the first frame is
-             jarring, and a black status bar band is louder than the app is. -->
+             jarring, and a black status bar band is louder than the app is. This is
+             the daylight value; night mode sets the same colour at runtime from the
+             stylesheet, because Android 15+ ignores statusBarColor and the real band
+             is the window background (see RoomBarsPlugin). -->
         <item name="android:windowBackground">@color/playroom_paper</item>
         <item name="android:statusBarColor">@color/playroom_paper</item>
         <item name="android:navigationBarColor">@color/playroom_paper</item>
-        <!-- Dark icons: the playroom is light in both themes. -->
+        <!-- Dark icons: the playroom opens light, and night mode flips this itself. -->
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
 
         <!-- Android's "force dark" would invert this deliberately soft palette and
-             make the app suddenly harsh. The app has no dark mode to be swapped into. -->
+             make the app suddenly harsh. The playroom dims itself, its own way, from
+             Settings - objects keep their colors and nothing moves. -->
         <item name="android:forceDarkAllowed" tools:targetApi="29">false</item>
     </style>
 

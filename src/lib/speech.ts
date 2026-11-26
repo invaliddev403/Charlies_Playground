@@ -101,10 +101,11 @@ export function speak(text: string): void {
     void getNativeTts().then((tts) => {
       // Re-check: voice may have been switched off while the plugin loaded.
       if (!tts || !voiceEnabled) return
-      tts.plugin
-        .speak({
+      const say = (lang?: string) =>
+        tts.plugin.speak({
           text,
-          lang: LANG,
+          // Left out to accept whatever language the device's own voice already speaks.
+          ...(lang ? { lang } : {}),
           rate: NATIVE_RATE,
           pitch: 1,
           volume: 1,
@@ -112,8 +113,19 @@ export function speak(text: string): void {
           queueStrategy: tts.QueueStrategy.Flush,
           category: 'announcement',
         })
+
+      say(LANG)
         .then(() => setSupport('ready'))
-        .catch(() => setSupport('missing'))
+        // Android answers "This language is not supported." in the moment or two before
+        // its speech engine has finished waking up, which is exactly when a game first
+        // wants to talk. Saying nothing is the wrong answer for a child who cannot read
+        // the question yet, so the sentence is tried again in the device's own language:
+        // an accent is a small thing to lose, a silent playroom is not.
+        .catch(() =>
+          say()
+            .then(() => setSupport('ready'))
+            .catch(() => setSupport('missing')),
+        )
     })
     return
   }

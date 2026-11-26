@@ -12,6 +12,23 @@
       content="Charlie's Playroom - a calm, sensory-friendly learning playroom for children aged 6 to 7."
     />
     <title>Charlie's Playroom</title>
+    <script>
+      /* Night mode is decided before the first paint, so a playroom that was
+       * dimmed last night does not flash cream on its way in. This only sets the
+       * first frame: src/lib/settings.tsx is the authority and puts this right a
+       * moment later if the two ever disagree. Keep the storage key in step with
+       * SETTINGS_KEY there. */
+      try {
+        var saved = JSON.parse(localStorage.getItem('charlies-playroom.settings.v1') || 'null')
+        var night =
+          saved && typeof saved.night === 'boolean'
+            ? saved.night
+            : window.matchMedia('(prefers-color-scheme: dark)').matches
+        if (night) document.documentElement.dataset.night = 'on'
+      } catch (error) {
+        /* No localStorage: the light palette is a fine thing to fall back to. */
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
